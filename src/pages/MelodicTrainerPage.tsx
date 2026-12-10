@@ -14,10 +14,12 @@ import {
 import {
   MELODIC_PATTERNS,
   resolvePatternToNotes,
+  resolvePositionBoundPattern,
 } from '../data/melodicPatterns';
 import {
   MODES,
   SCALES,
+  getGuitarPositionNotes,
   getGuitarPositions,
 } from '../data/scalesAndModes';
 import type { NoteName, Pattern } from '../types';
@@ -93,19 +95,36 @@ export function MelodicTrainerPage() {
     return MELODIC_PATTERNS.find((p) => p.id === patternId) ?? MELODIC_PATTERNS[0];
   }, [patternMode, patternId, customDegrees]);
 
-  const resolvedNotes = useMemo(
-    () =>
-      resolvePatternToNotes(activePattern, root, activeIntervals, {
-        octaves: 2,
-        roundTrip,
-      }),
-    [activePattern, root, activeIntervals, roundTrip],
-  );
+  const resolvedNotes = useMemo(() => {
+    if (instrument === 'guitar' && effectiveGuitarPosition !== 'all') {
+      const boxNotes = getGuitarPositionNotes(
+        root,
+        activeIntervals,
+        effectiveGuitarPosition,
+        activeScaleId,
+      );
+      return resolvePositionBoundPattern(activePattern, boxNotes, roundTrip);
+    }
+
+    return resolvePatternToNotes(activePattern, root, activeIntervals, {
+      octaves: 2,
+      roundTrip,
+    });
+  }, [
+    instrument,
+    effectiveGuitarPosition,
+    root,
+    activeIntervals,
+    activeScaleId,
+    activePattern,
+    roundTrip,
+  ]);
 
   const melodicSequence: MelodicNoteEvent[] = useMemo(
     () =>
       resolvedNotes.map((n) => ({
         frequencyHz: n.frequencyHz,
+        stepUnits: n.stepUnits,
         accent: n.isRoot,
       })),
     [resolvedNotes],
@@ -314,6 +333,11 @@ export function MelodicTrainerPage() {
                 }`}
               >
                 {n.note}
+                {n.stepUnits > 1 && (
+                  <span className="ml-1 text-[10px] opacity-75">
+                    ×{n.stepUnits}
+                  </span>
+                )}
               </span>
             );
           })}

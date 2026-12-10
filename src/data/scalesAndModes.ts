@@ -310,7 +310,7 @@ export function getSemitoneSteps(intervals: number[]): number[] {
 }
 
 /**
- * Generates guitar neck positions without CAGED labels:
+ * Generates guitar neck position metadata without CAGED labels:
  * - 7 positions (Pos 1–7) for 7-note scales and church modes
  * - 5 positions (Pos 1–5) for major/minor pentatonic and blues (including b5)
  */
@@ -322,8 +322,6 @@ export function getGuitarPositions(
   const rootSemitone = NOTE_TO_SEMITONE[root];
   const lowESemitone = GUITAR_STANDARD_TUNING_MIDI[0] % 12; // E = 4
   const baseRootFret = (rootSemitone - lowESemitone + 12) % 12;
-
-  // Blues uses its 5-position minor pentatonic framework with the b5 included
   const anchorIntervals =
     scaleId === 'blues' ? [0, 3, 5, 7, 10] : intervals;
 
@@ -338,6 +336,135 @@ export function getGuitarPositions(
       maxFret,
     };
   });
+}
+
+/**
+ * Computes the exact ordered notes (6th string -> 1st string, strictly ascending MIDI)
+ * for a specific guitar position:
+ * - Pentatonics use true 2-notes-per-string (2nps) box shapes.
+ * - Blues preserves those 5 2nps pentatonic boxes and integrates the b5 blue note.
+ * - 7-note scales/modes use the 4-fret position window with unison pitch duplicates removed.
+ */
+export function getGuitarPositionNotes(
+  root: NoteName,
+  intervals: number[],
+  position: number,
+  scaleId?: string,
+): FretboardPositionNote[] {
+  const rootSemitone = NOTE_TO_SEMITONE[root];
+  const preferFlats = FLAT_ROOTS.has(root);
+  const lowEMidi = GUITAR_STANDARD_TUNING_MIDI[0]; // 40 (E2)
+  const baseRootFret = (rootSemitone - (lowEMidi % 12) + 12) % 12;
+
+  const isPentatonic =
+    scaleId === 'major_pentatonic' ||
+    scaleId === 'minor_pentatonic' ||
+    intervals.length === 5;
+  const isBlues = scaleId === 'blues';
+
+  if (isPentatonic || isBlues) {
+    const pentIntervals = isBlues ? [0, 3, 5, 7, 10] : intervals;
+    const pentSemitoneToDeg = new Map<number, number>();
+    pentIntervals.forEach((iv, idx) =>
+      pentSemitoneToDeg.set((rootSemitone + iv) % 12, idx),
+    );
+
+    const anchorInterval =
+      pentIntervals[(position - 1) % pentIntervals.length] ?? 0;
+    const startFret = (baseRootFret + anchorInterval) % 12;
+    let nextMinMidi = lowEMidi + startFret;
+
+    const pentBoxNotes: FretboardPositionNote[] = [];
+
+    // Build exact 2-notes-per-string pentatonic skeleton from 6th string to 1st
+    GUITAR_STANDARD_TUNING_MIDI.forEach((openMidi, stringIndex) => {
+      let foundOnString = 0;
+      for (let fret = 0; fret <= 17 && foundOnString < 2; fret++) {
+        const midi = openMidi + fret;
+        if (midi < nextMinMidi) continue;
+        const semitone = midi % 12;
+        const degIdx = pentSemitoneToDeg.get(semitone);
+        if (degIdx !== undefined) {
+          pentBoxNotes.push({
+            stringIndex,
+            fret,
+            midi,
+            frequencyHz: midiToFrequencyHz(midi),
+            note: semitoneToNoteName(semitone, preferFlats),
+            degreeIndex: degIdx,
+            isRoot: semitone === rootSemitone,
+          });
+          foundOnString += 1;
+          nextMinMidi = midi + 1;
+        }
+      }
+    });
+
+    if (!isBlues) {
+      return pentBoxNotes;
+    }
+
+    // Integrate b5 blue note into the 5-position pentatonic box where it belongs
+    const b5Semitone = (rootSemitone + 6) % 12;
+    const boxMinFret = Math.min(...pentBoxNotes.map((n) => n.fret));
+    const boxMaxFret = Math.max(...pentBoxNotes.map((n) => n.fret));
+    const bluesNotes: FretboardPositionNote[] = [...pentBoxNotes];
+
+    for (let stringIndex = 0; stringIndex < 6; stringIndex++) {
+      const strNotes = pentBoxNotes.filter((n) => n.stringIndex === stringIndex);
+      if (strNotes.length < 2) continue;
+      const openMidi = GUITAR_STANDARD_TUNING_MIDI[stringIndex];
+      const f1 = strNotes[0].fret;
+      const f2 = strNotes[1].fret;
+
+      for (let fret = boxMinFret; fret <= boxMaxFret; fret++) {
+        const midi = openMidi + fret;
+        if (midi % 12 !== b5Semitone) continue;
+        // Include b5 when it sits between the 2 pentatonic notes or adjacent to 4/5 inside box bounds
+        const between = fret > f1 && fret < f2;
+        const adjacentInBox =
+          (fret === f2 + 1 || fret === f1 - 1) &&
+          (strNotes.some((n) => n.degreeIndex === 2 || n.degreeIndex === 3));
+        if (between || adjacentInBox) {
+          bluesNotes.push({
+            stringIndex,
+            fret,
+            midi,
+            frequencyHz: midiToFrequencyHz(midi),
+            note: semitoneToNoteName(b5Semitone, preferFlats),
+            degreeIndex: 3, // b5 index in BLUES [1, b3, 4, b5, 5, b7]
+            isRoot: false,
+          });
+        }
+      }
+    }
+
+    return bluesNotes.sort((a, b) =>
+      a.stringIndex !== b.stringIndex
+        ? a.stringIndex - b.stringIndex
+        : a.fret - b.fret,
+    );
+  }
+
+  // 7-note scales and church modes: 7-position window, strictly ascending pitch from 6th to 1st string
+  const ranges = getGuitarPositions(root, intervals, scaleId);
+  const range = ranges.find((r) => r.position === position) ?? ranges[0];
+  const raw = getFretboardPositions(
+    root,
+    intervals,
+    range.minFret,
+    range.maxFret,
+  );
+
+  const ordered: FretboardPositionNote[] = [];
+  let lastMidi = -1;
+  for (const note of raw) {
+    if (note.midi > lastMidi) {
+      ordered.push(note);
+      lastMidi = note.midi;
+    }
+  }
+  return ordered;
 }
 
 /**
@@ -381,13 +508,13 @@ export function getFretboardPositions(
 
 /**
  * Generates piano keyboard note mappings across [startMidi, endMidi]
- * (defaults to E2=40 through G5=79 to cover 2-octave guitar/piano ranges for all 12 roots).
+ * (defaults to E2=40 through C6=84 to cover 2-octave guitar/piano ranges for all 12 roots).
  */
 export function getKeyboardNotes(
   root: NoteName,
   intervals: number[],
   startMidi = 40,
-  endMidi = 79,
+  endMidi = 84,
 ): KeyboardNote[] {
   const rootSemitone = NOTE_TO_SEMITONE[root];
   const preferFlats = FLAT_ROOTS.has(root);

@@ -16,6 +16,8 @@ export interface MelodicNoteEvent {
   frequencyHz: number;
   /** Optional explicit duration in quarter-note beats; falls back to active subdivision. */
   durationBeats?: number;
+  /** Number of active subdivision steps to sustain this note (e.g., 2+ for tied tail notes). */
+  stepUnits?: number;
   isRest?: boolean;
   accent?: boolean;
 }
@@ -356,13 +358,14 @@ export class LookaheadScheduler {
       while (!this.melodicDoneScheduling && this.nextMelodicEventTime < horizon) {
         const idx = this.currentMelodicIndex;
         const note = melodic[idx];
+        const stepUnits = Math.max(1, note.stepUnits ?? 1);
         const noteDurationSec =
           note.durationBeats !== undefined
             ? note.durationBeats * quarterSec
-            : quarterSec / stepsPerBeat;
+            : (stepUnits * quarterSec) / stepsPerBeat;
 
         if (!note.isRest && note.frequencyHz > 0) {
-          // Crisp articulation (78% gate) so triplets and 16ths stay distinct at 40–200 BPM
+          // Crisp articulation (78% gate) so triplets, 16ths, and tied tails stay distinct
           const toneDuration = Math.max(0.032, noteDurationSec * 0.78);
           const isBeatDownbeat = this.melodicSubStepInBeat === 0;
           const gain = note.accent ? 0.28 : isBeatDownbeat ? 0.24 : 0.19;
@@ -384,10 +387,13 @@ export class LookaheadScheduler {
           this.melodicBeatStartTime = this.nextMelodicEventTime;
           this.melodicSubStepInBeat = 0;
         } else {
-          this.melodicSubStepInBeat += 1;
+          this.melodicSubStepInBeat += stepUnits;
           if (this.melodicSubStepInBeat >= stepsPerBeat) {
-            this.melodicSubStepInBeat = 0;
-            this.melodicBeatStartTime += quarterSec;
+            const beatsAdvanced = Math.floor(
+              this.melodicSubStepInBeat / stepsPerBeat,
+            );
+            this.melodicSubStepInBeat %= stepsPerBeat;
+            this.melodicBeatStartTime += beatsAdvanced * quarterSec;
           }
           this.nextMelodicEventTime =
             this.melodicBeatStartTime +

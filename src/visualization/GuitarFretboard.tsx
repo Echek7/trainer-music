@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import {
   getFretboardPositions,
-  getGuitarPositions,
+  getGuitarPositionNotes,
 } from '../data/scalesAndModes';
 import type { NoteName } from '../types';
 
@@ -21,7 +21,7 @@ const INLAY_FRETS = new Set([3, 5, 7, 9, 12, 15]);
 
 /**
  * Guitar-first dark-mode SVG fretboard renderer.
- * Supports 7-position (7-note scales/modes) and 5-position (pentatonic/blues) neck views
+ * Supports 7-position (7-note scales/modes) and 5-position 2nps (pentatonic/blues) neck views
  * without CAGED labels, plus real-time active note and root highlighting.
  */
 export function GuitarFretboard({
@@ -31,25 +31,26 @@ export function GuitarFretboard({
   position,
   activeMidi,
 }: GuitarFretboardProps) {
-  const positionRanges = useMemo(
-    () => getGuitarPositions(root, intervals, scaleId),
-    [root, intervals, scaleId],
-  );
-
-  const { minFret, maxFret } = useMemo(() => {
+  const { positions, minFret, maxFret } = useMemo(() => {
     if (position === 'all') {
-      return { minFret: 0, maxFret: 15 };
+      return {
+        positions: getFretboardPositions(root, intervals, 0, 15),
+        minFret: 0,
+        maxFret: 15,
+      };
     }
-    const found = positionRanges.find((r) => r.position === position);
-    return found
-      ? { minFret: found.minFret, maxFret: found.maxFret }
-      : { minFret: 0, maxFret: 15 };
-  }, [position, positionRanges]);
 
-  const positions = useMemo(
-    () => getFretboardPositions(root, intervals, minFret, maxFret),
-    [root, intervals, minFret, maxFret],
-  );
+    const boxNotes = getGuitarPositionNotes(root, intervals, position, scaleId);
+    if (boxNotes.length === 0) {
+      return { positions: [], minFret: 0, maxFret: 4 };
+    }
+    const frets = boxNotes.map((n) => n.fret);
+    return {
+      positions: boxNotes,
+      minFret: Math.min(...frets),
+      maxFret: Math.max(...frets),
+    };
+  }, [root, intervals, scaleId, position]);
 
   const hasExactMidiInView = useMemo(
     () => activeMidi !== null && positions.some((p) => p.midi === activeMidi),

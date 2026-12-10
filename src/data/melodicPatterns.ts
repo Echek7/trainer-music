@@ -1,5 +1,6 @@
 import type { NoteName, Pattern } from '../types';
 import {
+  type FretboardPositionNote,
   NOTE_TO_SEMITONE,
   getGuitarRootStartMidi,
   midiToFrequencyHz,
@@ -150,6 +151,8 @@ export interface ResolvedMelodicNote {
   note: NoteName;
   scaleDegree: number;
   isRoot: boolean;
+  /** Number of subdivision steps this note sustains (1 = normal, 2+ = tied tail). */
+  stepUnits: number;
 }
 
 export interface ResolvePatternOptions {
@@ -208,28 +211,23 @@ export function resolvePatternToNotes(
       note: semitoneToNoteName(semitone, preferFlats),
       scaleDegree: normalizedDegree,
       isRoot: semitone === rootSemitone,
+      stepUnits: 1,
     });
   };
 
   const direction = pattern.direction ?? 'ascending';
-  const ascAnchors: number[] = [];
-  for (let i = 0; i < totalSteps; i++) {
-    ascAnchors.push(i);
-  }
 
-  // Ascending pass (low E to high e)
-  ascAnchors.forEach((anchor, cellIdx) => {
+  for (let cellIdx = 0; cellIdx < totalSteps; cellIdx++) {
     const baseSeq =
       direction === 'alternating' && cellIdx % 2 === 1
         ? [...pattern.degreeSequence].reverse()
         : pattern.degreeSequence;
 
     for (const relDegree of baseSeq) {
-      pushDegree(anchor + (relDegree - 1));
+      pushDegree(cellIdx + (relDegree - 1));
     }
-  });
+  }
 
-  // Descending return pass (high e back down to low E)
   if (roundTrip) {
     for (let cellIdx = totalSteps - 1; cellIdx >= 0; cellIdx--) {
       const seq =
@@ -240,6 +238,88 @@ export function resolvePatternToNotes(
       for (const relDegree of seq) {
         pushDegree(cellIdx + (relDegree - 1));
       }
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Resolves a Pattern strictly within an ordered Guitar position/box (`boxNotes`),
+ * starting from the lowest note on the 6th string (`boxNotes[0]`), traversing to the
+ * highest note on the 1st string (`boxNotes[N-1]`) and back down (`roundTrip`).
+ * Never jumps out of bounds: remaining steps in a cell that would exceed the box
+ * bounds are tied onto the last valid note (`stepUnits += 1`).
+ */
+export function resolvePositionBoundPattern(
+  pattern: Pattern,
+  boxNotes: FretboardPositionNote[],
+  roundTrip = true,
+): ResolvedMelodicNote[] {
+  const n = boxNotes.length;
+  if (n === 0 || pattern.degreeSequence.length === 0) {
+    return [];
+  }
+
+  const results: ResolvedMelodicNote[] = [];
+  const direction = pattern.direction ?? 'ascending';
+
+  const runCell = (anchor: number, seq: number[]) => {
+    let lastInCell: ResolvedMelodicNote | null = null;
+
+    for (const relDegree of seq) {
+      const targetIdx = anchor + (relDegree - 1);
+      if (targetIdx < 0 || targetIdx >= n) {
+        if (lastInCell) {
+          lastInCell.stepUnits += 1;
+        } else {
+          const clamped = Math.min(n - 1, Math.max(0, targetIdx));
+          const bn = boxNotes[clamped];
+          lastInCell = {
+            stepIndex: results.length,
+            midi: bn.midi,
+            frequencyHz: bn.frequencyHz,
+            note: bn.note,
+            scaleDegree: bn.degreeIndex + 1,
+            isRoot: bn.isRoot,
+            stepUnits: 1,
+          };
+          results.push(lastInCell);
+        }
+        continue;
+      }
+
+      const bn = boxNotes[targetIdx];
+      lastInCell = {
+        stepIndex: results.length,
+        midi: bn.midi,
+        frequencyHz: bn.frequencyHz,
+        note: bn.note,
+        scaleDegree: bn.degreeIndex + 1,
+        isRoot: bn.isRoot,
+        stepUnits: 1,
+      };
+      results.push(lastInCell);
+    }
+  };
+
+  // Ascending pass: 6th string -> 1st string
+  for (let anchor = 0; anchor < n; anchor++) {
+    const seq =
+      direction === 'alternating' && anchor % 2 === 1
+        ? [...pattern.degreeSequence].reverse()
+        : pattern.degreeSequence;
+    runCell(anchor, seq);
+  }
+
+  // Descending return pass: 1st string -> 6th string
+  if (roundTrip) {
+    for (let anchor = n - 1; anchor >= 0; anchor--) {
+      const seq =
+        direction === 'descending'
+          ? pattern.degreeSequence
+          : [...pattern.degreeSequence].reverse();
+      runCell(anchor, seq);
     }
   }
 
