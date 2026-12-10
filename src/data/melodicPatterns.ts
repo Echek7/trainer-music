@@ -374,7 +374,7 @@ export function resolvePositionBoundPattern(
   return results;
 }
 
-export type GuitarTraversalMode = 'continuous' | 'per_string';
+export type CustomPatternMode = 'continuous' | 'per_string';
 
 /**
  * Resolves a Pattern per-string within an ordered Guitar position/box (`boxNotes`):

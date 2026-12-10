@@ -1,4 +1,5 @@
 import type { MelodicSubdivision } from '../audio';
+import type { CustomPatternMode } from '../data/melodicPatterns';
 import { MELODIC_PATTERNS } from '../data/melodicPatterns';
 import {
   MODES,
@@ -23,6 +24,7 @@ interface MelodicControlsProps {
   patternMode: PatternSourceMode;
   patternId: string;
   customDegrees: number[];
+  customMode: CustomPatternMode;
   subdivision: MelodicSubdivision;
   timeSignature: TimeSignature;
   roundTrip: boolean;
@@ -30,6 +32,7 @@ interface MelodicControlsProps {
   onScaleOrModeChange: (sel: ScaleOrModeSelection) => void;
   onPatternModeChange: (mode: PatternSourceMode) => void;
   onPatternChange: (patternId: string) => void;
+  onCustomModeChange: (mode: CustomPatternMode) => void;
   onAddCustomDegree: (degree: number) => void;
   onUndoCustomDegree: () => void;
   onClearCustomDegrees: () => void;
@@ -57,6 +60,7 @@ export function MelodicControls({
   patternMode,
   patternId,
   customDegrees,
+  customMode,
   subdivision,
   timeSignature,
   roundTrip,
@@ -64,6 +68,7 @@ export function MelodicControls({
   onScaleOrModeChange,
   onPatternModeChange,
   onPatternChange,
+  onCustomModeChange,
   onAddCustomDegree,
   onUndoCustomDegree,
   onClearCustomDegrees,
@@ -285,19 +290,36 @@ export function MelodicControls({
           </div>
         ) : (
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 sm:p-4 space-y-3.5">
-            {/* Active Custom Cell Readout & Actions */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
+            {/* Custom Pattern Mode Toggle & Readout/Actions */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+              <div className="flex items-center gap-2.5">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Custom Cell:
+                  Pattern Mode:
                 </span>
-                <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-sm font-mono font-bold text-emerald-300">
-                  {customDegrees.length > 0 ? customDegrees.join(' - ') : 'Empty'}
-                </span>
-                <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-xs font-mono text-slate-300">
-                  {customDegrees.length}{' '}
-                  {customDegrees.length === 1 ? 'step' : 'steps'} in cell
-                </span>
+                <div className="grid grid-cols-2 rounded-lg bg-slate-950 p-0.5 border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => onCustomModeChange('continuous')}
+                    className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition ${
+                      customMode === 'continuous'
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Continuous
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onCustomModeChange('per_string')}
+                    className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition ${
+                      customMode === 'per_string'
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Per String
+                  </button>
+                </div>
               </div>
 
               <div className="flex items-center gap-2">
@@ -305,7 +327,7 @@ export function MelodicControls({
                   type="button"
                   onClick={onUndoCustomDegree}
                   disabled={customDegrees.length === 0}
-                  className="min-h-[40px] rounded-xl border border-slate-700 bg-slate-800 px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  className="min-h-[36px] rounded-xl border border-slate-700 bg-slate-800 px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
                 >
                   Undo
                 </button>
@@ -313,11 +335,25 @@ export function MelodicControls({
                   type="button"
                   onClick={onClearCustomDegrees}
                   disabled={customDegrees.length === 0}
-                  className="min-h-[40px] rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  className="min-h-[36px] rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition"
                 >
                   Clear
                 </button>
               </div>
+            </div>
+
+            {/* Active Custom Cell Readout */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Custom Cell:
+              </span>
+              <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-sm font-mono font-bold text-emerald-300">
+                {customDegrees.length > 0 ? customDegrees.join(' - ') : 'Empty'}
+              </span>
+              <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-xs font-mono text-slate-300">
+                {customDegrees.length}{' '}
+                {customDegrees.length === 1 ? 'step' : 'steps'} in cell
+              </span>
             </div>
 
             {/* Tap-to-add Degree Palette */}

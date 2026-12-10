@@ -16,7 +16,7 @@ import {
   resolvePatternToNotes,
   resolvePerStringPositionPattern,
   resolvePositionBoundPattern,
-  type GuitarTraversalMode,
+  type CustomPatternMode,
 } from '../data/melodicPatterns';
 import {
   MODES,
@@ -47,11 +47,10 @@ export function MelodicTrainerPage() {
   const [patternMode, setPatternMode] = useState<PatternSourceMode>('preset');
   const [patternId, setPatternId] = useState<string>(MELODIC_PATTERNS[0].id);
   const [customDegrees, setCustomDegrees] = useState<number[]>([1, 3, 5]);
+  const [customMode, setCustomMode] = useState<CustomPatternMode>('continuous');
   const [roundTrip, setRoundTrip] = useState(true);
   const [subdivision, setSubdivision] = useState<MelodicSubdivision>('triplet');
   const [timeSignature, setTimeSignature] = useState<TimeSignature>('4/4');
-  const [traversalMode, setTraversalMode] =
-    useState<GuitarTraversalMode>('continuous');
 
   const [instrument, setInstrument] = useState<InstrumentView>('guitar');
   const [guitarPosition, setGuitarPosition] =
@@ -108,6 +107,23 @@ export function MelodicTrainerPage() {
       sixteenth: 4,
     };
 
+    if (patternMode === 'custom' && customMode === 'per_string') {
+      const posToUse =
+        effectiveGuitarPosition === 'all' ? 1 : effectiveGuitarPosition;
+      const boxNotes = getGuitarPositionNotes(
+        root,
+        activeIntervals,
+        posToUse,
+        activeScaleId,
+      );
+      return resolvePerStringPositionPattern(
+        activePattern,
+        boxNotes,
+        roundTrip,
+        stepsPerBeat[subdivision],
+      );
+    }
+
     if (instrument === 'guitar' && effectiveGuitarPosition !== 'all') {
       const boxNotes = getGuitarPositionNotes(
         root,
@@ -115,19 +131,12 @@ export function MelodicTrainerPage() {
         effectiveGuitarPosition,
         activeScaleId,
       );
-      return traversalMode === 'per_string'
-        ? resolvePerStringPositionPattern(
-            activePattern,
-            boxNotes,
-            roundTrip,
-            stepsPerBeat[subdivision],
-          )
-        : resolvePositionBoundPattern(
-            activePattern,
-            boxNotes,
-            roundTrip,
-            stepsPerBeat[subdivision],
-          );
+      return resolvePositionBoundPattern(
+        activePattern,
+        boxNotes,
+        roundTrip,
+        stepsPerBeat[subdivision],
+      );
     }
 
     return resolvePatternToNotes(activePattern, root, activeIntervals, {
@@ -137,7 +146,8 @@ export function MelodicTrainerPage() {
   }, [
     instrument,
     effectiveGuitarPosition,
-    traversalMode,
+    patternMode,
+    customMode,
     root,
     activeIntervals,
     activeScaleId,
@@ -326,37 +336,6 @@ export function MelodicTrainerPage() {
                 </button>
               ))}
             </div>
-
-            {effectiveGuitarPosition !== 'all' && (
-              <div
-                className="grid grid-cols-2 rounded-xl bg-slate-950 p-0.5 border border-slate-800"
-                role="group"
-                aria-label="Position traversal mode"
-              >
-                <button
-                  type="button"
-                  onClick={() => setTraversalMode('continuous')}
-                  className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition ${
-                    traversalMode === 'continuous'
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Continuous
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTraversalMode('per_string')}
-                  className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition ${
-                    traversalMode === 'per_string'
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Per String
-                </button>
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -434,6 +413,7 @@ export function MelodicTrainerPage() {
         patternMode={patternMode}
         patternId={patternId}
         customDegrees={customDegrees}
+        customMode={customMode}
         subdivision={subdivision}
         timeSignature={timeSignature}
         roundTrip={roundTrip}
@@ -441,6 +421,7 @@ export function MelodicTrainerPage() {
         onScaleOrModeChange={setScaleOrMode}
         onPatternModeChange={setPatternMode}
         onPatternChange={setPatternId}
+        onCustomModeChange={setCustomMode}
         onAddCustomDegree={(deg) =>
           setCustomDegrees((prev) => [...prev, deg])
         }
