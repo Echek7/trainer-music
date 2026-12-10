@@ -96,6 +96,13 @@ export function MelodicTrainerPage() {
   }, [patternMode, patternId, customDegrees]);
 
   const resolvedNotes = useMemo(() => {
+    const stepsPerBeat: Record<MelodicSubdivision, number> = {
+      quarter: 1,
+      eighth: 2,
+      triplet: 3,
+      sixteenth: 4,
+    };
+
     if (instrument === 'guitar' && effectiveGuitarPosition !== 'all') {
       const boxNotes = getGuitarPositionNotes(
         root,
@@ -103,7 +110,12 @@ export function MelodicTrainerPage() {
         effectiveGuitarPosition,
         activeScaleId,
       );
-      return resolvePositionBoundPattern(activePattern, boxNotes, roundTrip);
+      return resolvePositionBoundPattern(
+        activePattern,
+        boxNotes,
+        roundTrip,
+        stepsPerBeat[subdivision],
+      );
     }
 
     return resolvePatternToNotes(activePattern, root, activeIntervals, {
@@ -118,6 +130,7 @@ export function MelodicTrainerPage() {
     activeScaleId,
     activePattern,
     roundTrip,
+    subdivision,
   ]);
 
   const melodicSequence: MelodicNoteEvent[] = useMemo(

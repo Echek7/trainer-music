@@ -247,14 +247,16 @@ export function resolvePatternToNotes(
 /**
  * Resolves a Pattern strictly within an ordered Guitar position/box (`boxNotes`),
  * starting from the lowest note on the 6th string (`boxNotes[0]`), traversing to the
- * highest note on the 1st string (`boxNotes[N-1]`) and back down (`roundTrip`).
- * Never jumps out of bounds: remaining steps in a cell that would exceed the box
- * bounds are tied onto the last valid note (`stepUnits += 1`).
+ * highest note on the 1st string (`boxNotes[N-1]`) and smoothly turning around back down
+ * (`roundTrip`) without re-striking the 1st-string turnaround note.
+ * Any remaining steps at the 6th-string bottom (or to align to the next beat) sustain/hold
+ * `boxNotes[0]` continuously without repeated re-attacks.
  */
 export function resolvePositionBoundPattern(
   pattern: Pattern,
   boxNotes: FretboardPositionNote[],
   roundTrip = true,
+  stepsPerBeat = 1,
 ): ResolvedMelodicNote[] {
   const n = boxNotes.length;
   if (n === 0 || pattern.degreeSequence.length === 0) {
@@ -263,63 +265,109 @@ export function resolvePositionBoundPattern(
 
   const results: ResolvedMelodicNote[] = [];
   const direction = pattern.direction ?? 'ascending';
+  const maxRel = Math.max(...pattern.degreeSequence);
+  const minRel = Math.min(...pattern.degreeSequence);
 
-  const runCell = (anchor: number, seq: number[]) => {
+  const pushBoxNote = (idx: number, stepUnits = 1) => {
+    const bn = boxNotes[idx];
+    const entry: ResolvedMelodicNote = {
+      stepIndex: results.length,
+      midi: bn.midi,
+      frequencyHz: bn.frequencyHz,
+      note: bn.note,
+      scaleDegree: bn.degreeIndex + 1,
+      isRoot: bn.isRoot,
+      stepUnits,
+    };
+    results.push(entry);
+    return entry;
+  };
+
+  const runBoundedCell = (anchor: number, seq: number[]) => {
     let lastInCell: ResolvedMelodicNote | null = null;
-
     for (const relDegree of seq) {
       const targetIdx = anchor + (relDegree - 1);
       if (targetIdx < 0 || targetIdx >= n) {
         if (lastInCell) {
           lastInCell.stepUnits += 1;
         } else {
-          const clamped = Math.min(n - 1, Math.max(0, targetIdx));
-          const bn = boxNotes[clamped];
-          lastInCell = {
-            stepIndex: results.length,
-            midi: bn.midi,
-            frequencyHz: bn.frequencyHz,
-            note: bn.note,
-            scaleDegree: bn.degreeIndex + 1,
-            isRoot: bn.isRoot,
-            stepUnits: 1,
-          };
-          results.push(lastInCell);
+          lastInCell = pushBoxNote(Math.min(n - 1, Math.max(0, targetIdx)));
         }
         continue;
       }
-
-      const bn = boxNotes[targetIdx];
-      lastInCell = {
-        stepIndex: results.length,
-        midi: bn.midi,
-        frequencyHz: bn.frequencyHz,
-        note: bn.note,
-        scaleDegree: bn.degreeIndex + 1,
-        isRoot: bn.isRoot,
-        stepUnits: 1,
-      };
-      results.push(lastInCell);
+      lastInCell = pushBoxNote(targetIdx);
     }
   };
 
-  // Ascending pass: 6th string -> 1st string
-  for (let anchor = 0; anchor < n; anchor++) {
+  if (!roundTrip) {
+    for (let anchor = 0; anchor < n; anchor++) {
+      const seq =
+        direction === 'alternating' && anchor % 2 === 1
+          ? [...pattern.degreeSequence].reverse()
+          : pattern.degreeSequence;
+      runBoundedCell(anchor, seq);
+    }
+    return results;
+  }
+
+  // Ascending pass: stop at the last anchor whose cell reaches top note (n - 1) without overshooting
+  const maxAscAnchor = Math.max(0, n - maxRel);
+  for (let anchor = 0; anchor <= maxAscAnchor; anchor++) {
     const seq =
       direction === 'alternating' && anchor % 2 === 1
         ? [...pattern.degreeSequence].reverse()
         : pattern.degreeSequence;
-    runCell(anchor, seq);
+    runBoundedCell(anchor, seq);
   }
 
-  // Descending return pass: 1st string -> 6th string
-  if (roundTrip) {
-    for (let anchor = n - 1; anchor >= 0; anchor--) {
-      const seq =
-        direction === 'descending'
-          ? pattern.degreeSequence
-          : [...pattern.degreeSequence].reverse();
-      runCell(anchor, seq);
+  // Smooth turnaround at 1st string: descend from (n - 2) downward without re-striking (n - 1)
+  const descBaseSeq =
+    direction === 'descending'
+      ? pattern.degreeSequence
+      : [...pattern.degreeSequence].reverse();
+  const descSpan = Math.max(0, maxRel - minRel);
+  const startDescUpper = Math.max(0, n - 2);
+  const startDescAnchor = Math.max(0, startDescUpper - (maxRel - 1));
+
+  for (let anchor = startDescAnchor; anchor >= 0; anchor--) {
+    const seq =
+      direction === 'alternating' && anchor % 2 === 1
+        ? [...descBaseSeq].reverse()
+        : descBaseSeq;
+
+    let lastInCell: ResolvedMelodicNote | null = null;
+    for (const relDegree of seq) {
+      const targetIdx = anchor + (relDegree - 1);
+      if (targetIdx < 0 || targetIdx >= n) {
+        if (lastInCell) {
+          lastInCell.stepUnits += 1;
+        }
+        continue;
+      }
+      // Avoid repeating the immediately preceding turnaround note
+      if (
+        results.length > 0 &&
+        results[results.length - 1].midi === boxNotes[targetIdx].midi &&
+        targetIdx === n - 1
+      ) {
+        continue;
+      }
+      lastInCell = pushBoxNote(targetIdx);
+    }
+    if (anchor === 0 && descSpan > 0 && results.length > 0) {
+      const last = results[results.length - 1];
+      if (last.midi !== boxNotes[0].midi) {
+        pushBoxNote(0);
+      }
+    }
+  }
+
+  // Hold the 6th-string root/bottom note continuously until the next beat boundary
+  if (stepsPerBeat > 1 && results.length > 0) {
+    const totalUnits = results.reduce((sum, r) => sum + r.stepUnits, 0);
+    const rem = totalUnits % stepsPerBeat;
+    if (rem !== 0) {
+      results[results.length - 1].stepUnits += stepsPerBeat - rem;
     }
   }
 

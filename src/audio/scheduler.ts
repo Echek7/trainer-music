@@ -365,8 +365,9 @@ export class LookaheadScheduler {
             : (stepUnits * quarterSec) / stepsPerBeat;
 
         if (!note.isRest && note.frequencyHz > 0) {
-          // Crisp articulation (78% gate) so triplets, 16ths, and tied tails stay distinct
-          const toneDuration = Math.max(0.032, noteDurationSec * 0.78);
+          // Sustained hold (92%) for tied/held notes; crisp articulation (72%) for 1-step subdivisions
+          const gate = stepUnits > 1 ? 0.92 : 0.72;
+          const toneDuration = Math.max(0.032, noteDurationSec * gate);
           const isBeatDownbeat = this.melodicSubStepInBeat === 0;
           const gain = note.accent ? 0.28 : isBeatDownbeat ? 0.24 : 0.19;
           playSynthTone(
