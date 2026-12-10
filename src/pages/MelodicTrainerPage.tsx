@@ -14,7 +14,9 @@ import {
 import {
   MELODIC_PATTERNS,
   resolvePatternToNotes,
+  resolvePerStringPositionPattern,
   resolvePositionBoundPattern,
+  type GuitarTraversalMode,
 } from '../data/melodicPatterns';
 import {
   MODES,
@@ -22,7 +24,7 @@ import {
   getGuitarPositionNotes,
   getGuitarPositions,
 } from '../data/scalesAndModes';
-import type { NoteName, Pattern } from '../types';
+import type { NoteName, Pattern, TimeSignature } from '../types';
 import {
   GuitarFretboard,
   PianoKeyboard,
@@ -47,6 +49,9 @@ export function MelodicTrainerPage() {
   const [customDegrees, setCustomDegrees] = useState<number[]>([1, 3, 5]);
   const [roundTrip, setRoundTrip] = useState(true);
   const [subdivision, setSubdivision] = useState<MelodicSubdivision>('triplet');
+  const [timeSignature, setTimeSignature] = useState<TimeSignature>('4/4');
+  const [traversalMode, setTraversalMode] =
+    useState<GuitarTraversalMode>('continuous');
 
   const [instrument, setInstrument] = useState<InstrumentView>('guitar');
   const [guitarPosition, setGuitarPosition] =
@@ -110,12 +115,19 @@ export function MelodicTrainerPage() {
         effectiveGuitarPosition,
         activeScaleId,
       );
-      return resolvePositionBoundPattern(
-        activePattern,
-        boxNotes,
-        roundTrip,
-        stepsPerBeat[subdivision],
-      );
+      return traversalMode === 'per_string'
+        ? resolvePerStringPositionPattern(
+            activePattern,
+            boxNotes,
+            roundTrip,
+            stepsPerBeat[subdivision],
+          )
+        : resolvePositionBoundPattern(
+            activePattern,
+            boxNotes,
+            roundTrip,
+            stepsPerBeat[subdivision],
+          );
     }
 
     return resolvePatternToNotes(activePattern, root, activeIntervals, {
@@ -125,6 +137,7 @@ export function MelodicTrainerPage() {
   }, [
     instrument,
     effectiveGuitarPosition,
+    traversalMode,
     root,
     activeIntervals,
     activeScaleId,
@@ -158,7 +171,7 @@ export function MelodicTrainerPage() {
   useEffect(() => {
     const scheduler = new LookaheadScheduler({
       bpm,
-      timeSignature: '4/4',
+      timeSignature,
       metronomeEnabled,
       loop: loopEnabled,
       melodicSequence,
@@ -202,12 +215,21 @@ export function MelodicTrainerPage() {
   const handlePlay = async () => {
     const scheduler = schedulerRef.current;
     if (!scheduler || melodicSequence.length === 0) return;
+    scheduler.setTimeSignature(timeSignature);
     scheduler.setMelodicSequence(melodicSequence, subdivision);
     scheduler.setBpm(bpm);
     scheduler.setMetronomeEnabled(metronomeEnabled);
     scheduler.setLoop(loopEnabled);
     await scheduler.start();
     setIsPlaying(true);
+  };
+
+  const handleTimeSignatureChange = (nextTs: TimeSignature) => {
+    setTimeSignature(nextTs);
+    if (schedulerRef.current?.isRunning()) {
+      stopPlayback();
+    }
+    schedulerRef.current?.setTimeSignature(nextTs);
   };
 
   const handleBpmChange = (nextBpm: number) => {
@@ -272,36 +294,69 @@ export function MelodicTrainerPage() {
         </div>
 
         {instrument === 'guitar' && (
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="group"
-            aria-label="Guitar neck position"
-          >
-            <button
-              type="button"
-              onClick={() => setGuitarPosition('all')}
-              className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                effectiveGuitarPosition === 'all'
-                  ? 'border-sky-500 bg-sky-500/20 text-sky-300'
-                  : 'border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-800'
-              }`}
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label="Guitar neck position"
             >
-              All (0–15)
-            </button>
-            {positionOptions.map((pos) => (
               <button
-                key={pos.position}
                 type="button"
-                onClick={() => setGuitarPosition(pos.position)}
+                onClick={() => setGuitarPosition('all')}
                 className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                  effectiveGuitarPosition === pos.position
+                  effectiveGuitarPosition === 'all'
                     ? 'border-sky-500 bg-sky-500/20 text-sky-300'
                     : 'border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-800'
                 }`}
               >
-                {pos.label}
+                All (0–15)
               </button>
-            ))}
+              {positionOptions.map((pos) => (
+                <button
+                  key={pos.position}
+                  type="button"
+                  onClick={() => setGuitarPosition(pos.position)}
+                  className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    effectiveGuitarPosition === pos.position
+                      ? 'border-sky-500 bg-sky-500/20 text-sky-300'
+                      : 'border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  {pos.label}
+                </button>
+              ))}
+            </div>
+
+            {effectiveGuitarPosition !== 'all' && (
+              <div
+                className="grid grid-cols-2 rounded-xl bg-slate-950 p-0.5 border border-slate-800"
+                role="group"
+                aria-label="Position traversal mode"
+              >
+                <button
+                  type="button"
+                  onClick={() => setTraversalMode('continuous')}
+                  className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition ${
+                    traversalMode === 'continuous'
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Continuous
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTraversalMode('per_string')}
+                  className={`min-h-[36px] rounded-lg px-2.5 text-xs font-semibold transition ${
+                    traversalMode === 'per_string'
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Per String
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -362,7 +417,7 @@ export function MelodicTrainerPage() {
         bpm={bpm}
         metronomeEnabled={metronomeEnabled}
         loopEnabled={loopEnabled}
-        timeSignature="4/4"
+        timeSignature={timeSignature}
         currentBeatInBar={currentBeatInBar}
         canPlay={melodicSequence.length > 0}
         onPlay={handlePlay}
@@ -380,6 +435,7 @@ export function MelodicTrainerPage() {
         patternId={patternId}
         customDegrees={customDegrees}
         subdivision={subdivision}
+        timeSignature={timeSignature}
         roundTrip={roundTrip}
         onRootChange={setRoot}
         onScaleOrModeChange={setScaleOrMode}
@@ -393,6 +449,7 @@ export function MelodicTrainerPage() {
         }
         onClearCustomDegrees={() => setCustomDegrees([])}
         onSubdivisionChange={setSubdivision}
+        onTimeSignatureChange={handleTimeSignatureChange}
         onToggleRoundTrip={() => setRoundTrip((prev) => !prev)}
       />
     </div>

@@ -8,7 +8,7 @@ import {
   getScaleNotes,
   getSemitoneSteps,
 } from '../data/scalesAndModes';
-import type { NoteName } from '../types';
+import type { NoteName, TimeSignature } from '../types';
 
 export interface ScaleOrModeSelection {
   kind: 'scale' | 'mode';
@@ -24,6 +24,7 @@ interface MelodicControlsProps {
   patternId: string;
   customDegrees: number[];
   subdivision: MelodicSubdivision;
+  timeSignature: TimeSignature;
   roundTrip: boolean;
   onRootChange: (root: NoteName) => void;
   onScaleOrModeChange: (sel: ScaleOrModeSelection) => void;
@@ -33,8 +34,11 @@ interface MelodicControlsProps {
   onUndoCustomDegree: () => void;
   onClearCustomDegrees: () => void;
   onSubdivisionChange: (subdivision: MelodicSubdivision) => void;
+  onTimeSignatureChange: (ts: TimeSignature) => void;
   onToggleRoundTrip: () => void;
 }
+
+const TIME_SIGNATURES: TimeSignature[] = ['2/4', '3/4', '4/4', '6/8'];
 
 const SUBDIVISION_OPTIONS: { value: MelodicSubdivision; label: string }[] = [
   { value: 'quarter', label: 'Quarter' },
@@ -54,6 +58,7 @@ export function MelodicControls({
   patternId,
   customDegrees,
   subdivision,
+  timeSignature,
   roundTrip,
   onRootChange,
   onScaleOrModeChange,
@@ -63,6 +68,7 @@ export function MelodicControls({
   onUndoCustomDegree,
   onClearCustomDegrees,
   onSubdivisionChange,
+  onTimeSignatureChange,
   onToggleRoundTrip,
 }: MelodicControlsProps) {
   const activeScale =
@@ -349,26 +355,50 @@ export function MelodicControls({
         )}
       </div>
 
-      {/* Rhythmic Subdivision */}
-      <div className="space-y-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Rhythmic Subdivision
-        </span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {SUBDIVISION_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onSubdivisionChange(opt.value)}
-              className={`min-h-[44px] rounded-xl border px-3 py-2 text-sm font-semibold transition ${
-                subdivision === opt.value
-                  ? 'border-sky-500 bg-sky-500/20 text-sky-300'
-                  : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+      {/* Rhythmic Subdivision & Time Signature */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Rhythmic Subdivision
+          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {SUBDIVISION_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onSubdivisionChange(opt.value)}
+                className={`min-h-[44px] rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                  subdivision === opt.value
+                    ? 'border-sky-500 bg-sky-500/20 text-sky-300'
+                    : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Time Signature
+          </span>
+          <div className="grid grid-cols-4 gap-2">
+            {TIME_SIGNATURES.map((ts) => (
+              <button
+                key={ts}
+                type="button"
+                onClick={() => onTimeSignatureChange(ts)}
+                className={`min-h-[44px] rounded-xl border px-3 py-2 text-sm font-mono font-bold transition ${
+                  timeSignature === ts
+                    ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
+                    : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {ts}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </section>

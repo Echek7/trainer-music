@@ -373,3 +373,105 @@ export function resolvePositionBoundPattern(
 
   return results;
 }
+
+export type GuitarTraversalMode = 'continuous' | 'per_string';
+
+/**
+ * Resolves a Pattern per-string within an ordered Guitar position/box (`boxNotes`):
+ * resets and applies the pattern cell inside each string's notes as it moves
+ * from the 6th string up to the 1st string and back down (`roundTrip`).
+ * Any out-of-string steps tie onto the last valid note on that string.
+ */
+export function resolvePerStringPositionPattern(
+  pattern: Pattern,
+  boxNotes: FretboardPositionNote[],
+  roundTrip = true,
+  stepsPerBeat = 1,
+): ResolvedMelodicNote[] {
+  if (boxNotes.length === 0 || pattern.degreeSequence.length === 0) {
+    return [];
+  }
+
+  // Group boxNotes by stringIndex (0 = 6th string .. 5 = 1st string)
+  const byString = new Map<number, FretboardPositionNote[]>();
+  for (const note of boxNotes) {
+    const list = byString.get(note.stringIndex);
+    if (list) {
+      list.push(note);
+    } else {
+      byString.set(note.stringIndex, [note]);
+    }
+  }
+
+  const activeStrings = Array.from(byString.keys()).sort((a, b) => a - b);
+  const results: ResolvedMelodicNote[] = [];
+  const direction = pattern.direction ?? 'ascending';
+
+  const runStringCell = (
+    stringNotes: FretboardPositionNote[],
+    seq: number[],
+    isDescendingPass: boolean,
+  ) => {
+    const k = stringNotes.length;
+    if (k === 0) return;
+
+    let lastInCell: ResolvedMelodicNote | null = null;
+    for (const relDegree of seq) {
+      const clampedOffset = relDegree - 1;
+      const idx = isDescendingPass ? k - 1 - clampedOffset : clampedOffset;
+
+      if (idx < 0 || idx >= k) {
+        if (lastInCell) {
+          lastInCell.stepUnits += 1;
+        }
+        continue;
+      }
+
+      const bn = stringNotes[idx];
+      lastInCell = {
+        stepIndex: results.length,
+        midi: bn.midi,
+        frequencyHz: bn.frequencyHz,
+        note: bn.note,
+        scaleDegree: bn.degreeIndex + 1,
+        isRoot: bn.isRoot,
+        stepUnits: 1,
+      };
+      results.push(lastInCell);
+    }
+  };
+
+  // Ascending pass: 6th string -> 1st string
+  activeStrings.forEach((strIdx, orderIdx) => {
+    const stringNotes = byString.get(strIdx) ?? [];
+    const seq =
+      direction === 'alternating' && orderIdx % 2 === 1
+        ? [...pattern.degreeSequence].reverse()
+        : pattern.degreeSequence;
+    runStringCell(stringNotes, seq, direction === 'descending');
+  });
+
+  // Descending return pass: 1st string -> 6th string
+  if (roundTrip) {
+    const descStrings = [...activeStrings].reverse();
+    descStrings.forEach((strIdx, orderIdx) => {
+      const stringNotes = byString.get(strIdx) ?? [];
+      const seq =
+        direction === 'alternating' && orderIdx % 2 === 1
+          ? [...pattern.degreeSequence].reverse()
+          : pattern.degreeSequence;
+      runStringCell(stringNotes, seq, direction !== 'descending');
+    });
+  }
+
+  // Hold the final 6th-string note continuously until the next beat boundary
+  if (stepsPerBeat > 1 && results.length > 0) {
+    const totalUnits = results.reduce((sum, r) => sum + r.stepUnits, 0);
+    const rem = totalUnits % stepsPerBeat;
+    if (rem !== 0) {
+      results[results.length - 1].stepUnits += stepsPerBeat - rem;
+    }
+  }
+
+  return results;
+}

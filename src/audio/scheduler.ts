@@ -365,20 +365,15 @@ export class LookaheadScheduler {
             : (stepUnits * quarterSec) / stepsPerBeat;
 
         if (!note.isRest && note.frequencyHz > 0) {
-          // Sustained hold (92%) for tied/held notes; crisp non-overlapping articulation (72%) for 1-step subdivisions
-          const gate = stepUnits > 1 ? 0.92 : 0.72;
+          // Sustained hold (92%) for tied/held notes; crisp non-overlapping articulation (70%) for 1-step subdivisions
+          const gate = stepUnits > 1 ? 0.92 : 0.7;
           const toneDuration = Math.min(
             Math.max(0.025, noteDurationSec - 0.008),
-            Math.max(0.035, noteDurationSec * gate),
+            Math.max(0.032, noteDurationSec * gate),
           );
+          // Clear +6 dB beat-downbeat accent (k=0) so Triplet (3/beat) and Sixteenth (4/beat) feel is unmistakable
           const isBeatDownbeat = this.melodicSubStepInBeat === 0;
-          const gain = isBeatDownbeat
-            ? note.accent
-              ? 0.28
-              : 0.25
-            : note.accent
-              ? 0.20
-              : 0.17;
+          const gain = isBeatDownbeat ? 0.34 : note.accent ? 0.2 : 0.17;
           playSynthTone(
             this.ctx,
             this.nextMelodicEventTime,
