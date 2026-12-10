@@ -25,7 +25,7 @@ const LEVEL_LABELS: Record<DifficultyLevel, string> = {
 
 /**
  * Controls for switching between Preset and Custom mode, selecting Time Signature,
- * choosing Difficulty Level (1–3), and picking a preset exercise.
+ * choosing Difficulty Level (1–3), and stepping through progressive preset exercises.
  */
 export function PresetControls({
   mode,
@@ -38,6 +38,25 @@ export function PresetControls({
   onLevelChange,
   onSelectPreset,
 }: PresetControlsProps) {
+  const currentIndex = Math.max(
+    0,
+    presets.findIndex((p) => p.id === selectedPresetId),
+  );
+  const canPrev = currentIndex > 0;
+  const canNext = currentIndex < presets.length - 1;
+
+  const handlePrev = () => {
+    if (canPrev) {
+      onSelectPreset(presets[currentIndex - 1].id);
+    }
+  };
+
+  const handleNext = () => {
+    if (canNext) {
+      onSelectPreset(presets[currentIndex + 1].id);
+    }
+  };
+
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 space-y-4">
       {/* Mode & Time Signature Row */}
@@ -97,7 +116,7 @@ export function PresetControls({
         </div>
       </div>
 
-      {/* Level & Preset Selectors (visible in Preset mode) */}
+      {/* Level & Compact Dropdown Exercise Selector (visible in Preset mode) */}
       {mode === 'preset' && (
         <div className="space-y-3 pt-1 border-t border-slate-800/80">
           <div
@@ -121,27 +140,39 @@ export function PresetControls({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {presets.map((preset) => {
-              const isSelected = preset.id === selectedPresetId;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onSelectPreset(preset.id)}
-                  className={`min-h-[48px] flex items-center justify-between rounded-xl border px-4 py-2.5 text-left transition ${
-                    isSelected
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
-                      : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
-                  }`}
-                >
-                  <span className="text-sm font-medium">{preset.name}</span>
-                  <span className="text-xs font-mono text-slate-400">
-                    {preset.bars} bars
-                  </span>
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePrev}
+              disabled={!canPrev}
+              aria-label="Previous exercise"
+              className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800/80 text-lg font-bold text-slate-100 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed active:scale-[0.97] transition"
+            >
+              &lt;
+            </button>
+
+            <select
+              aria-label="Select rhythm exercise"
+              value={presets[currentIndex]?.id ?? ''}
+              onChange={(e) => onSelectPreset(e.target.value)}
+              className="min-h-[48px] flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm font-medium text-slate-100 focus:border-emerald-500 focus:outline-none cursor-pointer"
+            >
+              {presets.map((preset, idx) => (
+                <option key={preset.id} value={preset.id}>
+                  {idx + 1}. {preset.name} ({preset.bars} bars)
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={handleNext}
+              disabled={!canNext}
+              aria-label="Next exercise"
+              className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800/80 text-lg font-bold text-slate-100 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed active:scale-[0.97] transition"
+            >
+              &gt;
+            </button>
           </div>
         </div>
       )}
