@@ -365,11 +365,20 @@ export class LookaheadScheduler {
             : (stepUnits * quarterSec) / stepsPerBeat;
 
         if (!note.isRest && note.frequencyHz > 0) {
-          // Sustained hold (92%) for tied/held notes; crisp articulation (72%) for 1-step subdivisions
+          // Sustained hold (92%) for tied/held notes; crisp non-overlapping articulation (72%) for 1-step subdivisions
           const gate = stepUnits > 1 ? 0.92 : 0.72;
-          const toneDuration = Math.max(0.032, noteDurationSec * gate);
+          const toneDuration = Math.min(
+            Math.max(0.025, noteDurationSec - 0.008),
+            Math.max(0.035, noteDurationSec * gate),
+          );
           const isBeatDownbeat = this.melodicSubStepInBeat === 0;
-          const gain = note.accent ? 0.28 : isBeatDownbeat ? 0.24 : 0.19;
+          const gain = isBeatDownbeat
+            ? note.accent
+              ? 0.28
+              : 0.25
+            : note.accent
+              ? 0.20
+              : 0.17;
           playSynthTone(
             this.ctx,
             this.nextMelodicEventTime,
@@ -383,6 +392,7 @@ export class LookaheadScheduler {
           this.onActiveMelodicStepChange?.(idx);
         });
 
+        const prevMelodicTime = this.nextMelodicEventTime;
         if (note.durationBeats !== undefined) {
           this.nextMelodicEventTime += noteDurationSec;
           this.melodicBeatStartTime = this.nextMelodicEventTime;
@@ -396,9 +406,14 @@ export class LookaheadScheduler {
             this.melodicSubStepInBeat %= stepsPerBeat;
             this.melodicBeatStartTime += beatsAdvanced * quarterSec;
           }
-          this.nextMelodicEventTime =
+          const computedNext =
             this.melodicBeatStartTime +
             (this.melodicSubStepInBeat * quarterSec) / stepsPerBeat;
+          // Prevent backward time jumps if BPM is changed live mid-beat
+          this.nextMelodicEventTime = Math.max(
+            prevMelodicTime + 0.01,
+            computedNext,
+          );
         }
 
         this.currentMelodicIndex += 1;
