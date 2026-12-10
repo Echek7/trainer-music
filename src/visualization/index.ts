@@ -1,2 +1,2 @@
-// Future visual renderers (notation, fretboard, keyboard, chord grid) will live here.
-export {};
+export { RhythmFigureGlyph, RhythmFigureIcon } from './RhythmFigureGlyph';
+export { RhythmNotation } from './RhythmNotation';

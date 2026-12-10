@@ -1,7 +1,7 @@
-import { AudioSmokeTestPage } from './pages/AudioSmokeTestPage';
+import { RhythmTrainerPage } from './pages/RhythmTrainerPage';
 
 export function App() {
-  return <AudioSmokeTestPage />;
+  return <RhythmTrainerPage />;
 }
 
 export default App;
