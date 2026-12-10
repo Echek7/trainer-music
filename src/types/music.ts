@@ -1,6 +1,6 @@
 import type { TimeSignature } from './rhythm';
 
-/** Pitch class names using sharps/flats as canonical labels. */
+/** Pitch class names using sharps/flats as canonical labels, including diatonic enharmonics. */
 export type NoteName =
   | 'C'
   | 'C#'
@@ -18,7 +18,25 @@ export type NoteName =
   | 'A'
   | 'A#'
   | 'Bb'
-  | 'B';
+  | 'B'
+  | 'Cb'
+  | 'Fb'
+  | 'B#'
+  | 'E#'
+  | 'C##'
+  | 'D##'
+  | 'E##'
+  | 'F##'
+  | 'G##'
+  | 'A##'
+  | 'B##'
+  | 'Cbb'
+  | 'Dbb'
+  | 'Ebb'
+  | 'Fbb'
+  | 'Gbb'
+  | 'Abb'
+  | 'Bbb';
 
 /** Supported melodic interval jump categories for pattern practice. */
 export type IntervalJump = '2nds' | '3rds' | '4ths' | '5ths' | '6ths';
@@ -43,6 +61,8 @@ export interface Mode {
   degree: number;
   /** Semitone intervals relative to the mode's own tonic. */
   intervals: number[];
+  /** Degree formula labels, e.g. ['1', '2', 'b3', '4', '5', '6', 'b7']. */
+  degreeLabels?: string[];
   characteristicNote?: string;
 }
 

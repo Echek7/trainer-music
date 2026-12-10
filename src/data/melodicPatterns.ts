@@ -3,6 +3,7 @@ import {
   type FretboardPositionNote,
   NOTE_TO_SEMITONE,
   getGuitarRootStartMidi,
+  getScaleNotes,
   midiToFrequencyHz,
   semitoneToNoteName,
 } from './scalesAndModes';
@@ -187,7 +188,8 @@ export function resolvePatternToNotes(
   } = options;
 
   const rootSemitone = NOTE_TO_SEMITONE[root];
-  const preferFlats = FLAT_ROOTS.has(root);
+  const preferFlats = FLAT_ROOTS.has(root) || root.includes('b');
+  const resolvedScaleNotes = getScaleNotes(root, intervals);
   const scaleLen = intervals.length;
   const totalSteps = scaleLen * octaves;
 
@@ -203,12 +205,16 @@ export function resolvePatternToNotes(
     const semitone = midi % 12;
     const normalizedDegree =
       (((zeroBasedDegree % scaleLen) + scaleLen) % scaleLen) + 1;
+    const scaleDegIdx = normalizedDegree - 1;
+    const resolvedNoteName =
+      resolvedScaleNotes[scaleDegIdx]?.note ??
+      semitoneToNoteName(semitone, preferFlats);
 
     results.push({
       stepIndex: results.length,
       midi,
       frequencyHz: midiToFrequencyHz(midi),
-      note: semitoneToNoteName(semitone, preferFlats),
+      note: resolvedNoteName,
       scaleDegree: normalizedDegree,
       isRoot: semitone === rootSemitone,
       stepUnits: 1,
