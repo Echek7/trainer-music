@@ -190,23 +190,8 @@ export function RhythmTrainerPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 px-4 py-6 sm:py-8">
-      <div className="mx-auto w-full max-w-4xl space-y-5">
-        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-50">
-              Rhythm Trainer
-            </h1>
-            <p className="text-sm text-slate-400">
-              Listen, follow the live notation, and internalize each rhythmic figure.
-            </p>
-          </div>
-          <span className="self-start sm:self-auto rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-            Phase 1 · Rhythm
-          </span>
-        </header>
-
-        <RhythmNotation
+    <div className="space-y-5">
+      <RhythmNotation
           events={activePattern.events}
           timeSignature={activePattern.timeSignature}
           activeEventIndex={activeEventIndex}
@@ -250,7 +235,6 @@ export function RhythmTrainerPage() {
             onClear={handleClearCustom}
           />
         )}
-      </div>
-    </main>
+    </div>
   );
 }
