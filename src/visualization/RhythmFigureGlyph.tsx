@@ -8,7 +8,14 @@ interface RhythmFigureGlyphProps {
   y?: number;
   color?: string;
   accent?: boolean;
+  /** When true, omits individual flags because the note is joined by a shared beam. */
+  suppressFlags?: boolean;
 }
+
+/** X offset from note center to stem center in SVG units. */
+export const STEM_OFFSET_X = 7.2;
+/** Y offset from staff line to top of stem in SVG units. */
+export const STEM_HEIGHT = 36;
 
 /**
  * Renders an individual musical note or rest glyph at (x, y) in SVG space.
@@ -20,6 +27,7 @@ export function RhythmFigureGlyph({
   y = 48,
   color = 'currentColor',
   accent = false,
+  suppressFlags = false,
 }: RhythmFigureGlyphProps) {
   const isDotted =
     figure === 'dotted_half' ||
@@ -37,8 +45,9 @@ export function RhythmFigureGlyph({
     figure !== 'eighth_rest' &&
     figure !== 'sixteenth_rest';
 
-  const flagCount =
-    figure === 'eighth' || figure === 'dotted_eighth'
+  const flagCount = suppressFlags
+    ? 0
+    : figure === 'eighth' || figure === 'dotted_eighth'
       ? 1
       : figure === 'sixteenth'
         ? 2
@@ -134,20 +143,20 @@ export function RhythmFigureGlyph({
       {/* Stem */}
       {hasStem && (
         <line
-          x1={7.2}
+          x1={STEM_OFFSET_X}
           y1={-1}
-          x2={7.2}
-          y2={-36}
+          x2={STEM_OFFSET_X}
+          y2={-STEM_HEIGHT}
           stroke={color}
           strokeWidth={2.4}
           strokeLinecap="round"
         />
       )}
 
-      {/* Flags */}
+      {/* Flags (omitted when beamed) */}
       {flagCount >= 1 && (
         <path
-          d="M 7.2 -36 C 17 -30, 19 -20, 13 -13"
+          d={`M ${STEM_OFFSET_X} -${STEM_HEIGHT} C 17 -30, 19 -20, 13 -13`}
           fill="none"
           stroke={color}
           strokeWidth={2.5}
@@ -156,7 +165,7 @@ export function RhythmFigureGlyph({
       )}
       {flagCount >= 2 && (
         <path
-          d="M 7.2 -27 C 17 -21, 19 -11, 13 -4"
+          d={`M ${STEM_OFFSET_X} -27 C 17 -21, 19 -11, 13 -4`}
           fill="none"
           stroke={color}
           strokeWidth={2.5}

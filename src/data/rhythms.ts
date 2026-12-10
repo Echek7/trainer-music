@@ -125,11 +125,11 @@ const ev = makeRhythmEvent;
 
 /**
  * Curated Phase 1 rhythm exercises across 2/4, 3/4, 4/4, and 6/8
- * for Level 1 (Beginner), Level 2 (Intermediate), and Level 3 (Advanced).
+ * with 12 exercises per level (36 total).
  */
 export const RHYTHM_PRESETS: RhythmPattern[] = [
   // ==================== 2/4 ====================
-  // Level 1 (Beginner): Quarter notes & quarter rests
+  // Level 1 (Beginner)
   {
     id: '2-4-l1-pulse',
     name: 'Steady Quarters',
@@ -146,8 +146,21 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
     difficulty: 'beginner',
     events: [ev('quarter', true), ev('quarter_rest'), ev('quarter', true), ev('quarter')],
   },
+  {
+    id: '2-4-l1-call-space',
+    name: 'Call & Space',
+    timeSignature: '2/4',
+    bars: 2,
+    difficulty: 'beginner',
+    events: [
+      ev('quarter', true),
+      ev('quarter_rest'),
+      ev('quarter_rest'),
+      ev('quarter'),
+    ],
+  },
 
-  // Level 2 (Intermediate): Eighth notes & eighth rests
+  // Level 2 (Intermediate)
   {
     id: '2-4-l2-eighths',
     name: 'Running Eighths',
@@ -179,8 +192,23 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('eighth'),
     ],
   },
+  {
+    id: '2-4-l2-double-pair',
+    name: 'Double Pair Eighths',
+    timeSignature: '2/4',
+    bars: 2,
+    difficulty: 'intermediate',
+    events: [
+      ev('eighth', true),
+      ev('eighth'),
+      ev('eighth'),
+      ev('eighth'),
+      ev('quarter', true),
+      ev('quarter_rest'),
+    ],
+  },
 
-  // Level 3 (Advanced): Sixteenths, dotted figures & syncopation
+  // Level 3 (Advanced)
   {
     id: '2-4-l3-sixteenths',
     name: 'Sixteenth Drive',
@@ -214,6 +242,25 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('eighth'),
     ],
   },
+  {
+    id: '2-4-l3-gallop',
+    name: 'Gallop & Reverse',
+    timeSignature: '2/4',
+    bars: 2,
+    difficulty: 'advanced',
+    events: [
+      ev('eighth', true),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('eighth'),
+      ev('sixteenth', true),
+      ev('sixteenth'),
+      ev('eighth'),
+      ev('quarter'),
+    ],
+  },
 
   // ==================== 3/4 ====================
   // Level 1 (Beginner)
@@ -245,6 +292,21 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('quarter', true),
       ev('quarter_rest'),
       ev('quarter'),
+    ],
+  },
+  {
+    id: '3-4-l1-pickup',
+    name: 'Pickup Quarter',
+    timeSignature: '3/4',
+    bars: 2,
+    difficulty: 'beginner',
+    events: [
+      ev('quarter_rest'),
+      ev('quarter'),
+      ev('quarter'),
+      ev('quarter', true),
+      ev('quarter_rest'),
+      ev('quarter_rest'),
     ],
   },
 
@@ -284,6 +346,25 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('quarter'),
     ],
   },
+  {
+    id: '3-4-l2-flowing',
+    name: 'Flowing Three-Four',
+    timeSignature: '3/4',
+    bars: 2,
+    difficulty: 'intermediate',
+    events: [
+      ev('eighth', true),
+      ev('eighth'),
+      ev('eighth'),
+      ev('eighth'),
+      ev('quarter'),
+      ev('quarter', true),
+      ev('eighth'),
+      ev('eighth'),
+      ev('eighth'),
+      ev('eighth'),
+    ],
+  },
 
   // Level 3 (Advanced)
   {
@@ -321,6 +402,29 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('quarter_rest'),
     ],
   },
+  {
+    id: '3-4-l3-cascade',
+    name: 'Sixteenth Cascade',
+    timeSignature: '3/4',
+    bars: 2,
+    difficulty: 'advanced',
+    events: [
+      ev('sixteenth', true),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('eighth'),
+      ev('eighth'),
+      ev('quarter'),
+      ev('dotted_eighth', true),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('quarter'),
+    ],
+  },
 
   // ==================== 4/4 ====================
   // Level 1 (Beginner)
@@ -355,6 +459,23 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('quarter', true),
       ev('quarter_rest'),
       ev('quarter'),
+      ev('quarter'),
+    ],
+  },
+  {
+    id: '4-4-l1-breathing',
+    name: 'Backbeat Breathing',
+    timeSignature: '4/4',
+    bars: 2,
+    difficulty: 'beginner',
+    events: [
+      ev('quarter', true),
+      ev('quarter_rest'),
+      ev('quarter'),
+      ev('quarter_rest'),
+      ev('quarter', true),
+      ev('quarter'),
+      ev('quarter_rest'),
       ev('quarter'),
     ],
   },
@@ -398,6 +519,27 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('eighth_rest'),
       ev('eighth'),
       ev('quarter'),
+      ev('quarter_rest'),
+    ],
+  },
+  {
+    id: '4-4-l2-driving',
+    name: 'Driving Eighths',
+    timeSignature: '4/4',
+    bars: 2,
+    difficulty: 'intermediate',
+    events: [
+      ev('eighth', true),
+      ev('eighth'),
+      ev('eighth'),
+      ev('eighth'),
+      ev('quarter'),
+      ev('quarter'),
+      ev('quarter', true),
+      ev('eighth'),
+      ev('eighth'),
+      ev('eighth'),
+      ev('eighth'),
       ev('quarter_rest'),
     ],
   },
@@ -445,9 +587,47 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('quarter_rest'),
     ],
   },
+  {
+    id: '4-4-l3-linear',
+    name: 'Linear 16th Pocket',
+    timeSignature: '4/4',
+    bars: 2,
+    difficulty: 'advanced',
+    events: [
+      ev('sixteenth', true),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('eighth'),
+      ev('eighth_rest'),
+      ev('quarter'),
+      ev('eighth'),
+      ev('eighth'),
+      ev('dotted_eighth', true),
+      ev('sixteenth'),
+      ev('eighth'),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('quarter'),
+      ev('quarter_rest'),
+    ],
+  },
 
   // ==================== 6/8 ====================
-  // Level 1 (Beginner): Quarter notes & quarter rests (3.0 quarter-note beats/bar)
+  // Level 1 (Beginner)
+  {
+    id: '6-8-l1-compound-pulse',
+    name: 'Compound Dotted Pulse',
+    timeSignature: '6/8',
+    bars: 2,
+    difficulty: 'beginner',
+    events: [
+      ev('dotted_quarter', true),
+      ev('dotted_quarter'),
+      ev('dotted_quarter', true),
+      ev('dotted_quarter'),
+    ],
+  },
   {
     id: '6-8-l1-quarters',
     name: '6/8 Quarter Pulse',
@@ -473,13 +653,12 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('quarter', true),
       ev('quarter'),
       ev('quarter_rest'),
-      ev('quarter', true),
-      ev('quarter'),
-      ev('quarter'),
+      ev('dotted_quarter', true),
+      ev('dotted_quarter'),
     ],
   },
 
-  // Level 2 (Intermediate): Eighth notes & eighth rests in compound 3+3 grouping
+  // Level 2 (Intermediate)
   {
     id: '6-8-l2-compound',
     name: 'Compound 6/8 Feel',
@@ -518,8 +697,26 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('eighth'),
     ],
   },
+  {
+    id: '6-8-l2-rolling',
+    name: 'Rolling Compound',
+    timeSignature: '6/8',
+    bars: 2,
+    difficulty: 'intermediate',
+    events: [
+      ev('eighth', true),
+      ev('eighth'),
+      ev('eighth'),
+      ev('quarter', true),
+      ev('eighth'),
+      ev('dotted_quarter', true),
+      ev('eighth'),
+      ev('eighth'),
+      ev('eighth'),
+    ],
+  },
 
-  // Level 3 (Advanced): Dotted quarters, sixteenths & compound syncopation
+  // Level 3 (Advanced)
   {
     id: '6-8-l3-dotted-swing',
     name: 'Dotted 6/8 Roll',
@@ -554,6 +751,29 @@ export const RHYTHM_PRESETS: RhythmPattern[] = [
       ev('eighth'),
       ev('eighth_rest'),
       ev('dotted_quarter'),
+    ],
+  },
+  {
+    id: '6-8-l3-flurry',
+    name: 'Compound 16th Flurry',
+    timeSignature: '6/8',
+    bars: 2,
+    difficulty: 'advanced',
+    events: [
+      ev('sixteenth', true),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('eighth'),
+      ev('quarter'),
+      ev('eighth'),
+      ev('eighth', true),
+      ev('sixteenth'),
+      ev('sixteenth'),
+      ev('eighth'),
+      ev('dotted_eighth'),
+      ev('sixteenth'),
+      ev('eighth'),
     ],
   },
 ];
