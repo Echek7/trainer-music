@@ -278,20 +278,28 @@ export function MelodicControls({
             )}
           </div>
         ) : (
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-slate-300">
-                Tap scale degrees to build your cell:{' '}
-                <strong className="font-mono text-emerald-300">
+          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 sm:p-4 space-y-3.5">
+            {/* Active Custom Cell Readout & Actions */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Custom Cell:
+                </span>
+                <span className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-sm font-mono font-bold text-emerald-300">
                   {customDegrees.length > 0 ? customDegrees.join(' - ') : 'Empty'}
-                </strong>
-              </span>
+                </span>
+                <span className="rounded-full border border-slate-700 bg-slate-900 px-2.5 py-0.5 text-xs font-mono text-slate-300">
+                  {customDegrees.length}{' '}
+                  {customDegrees.length === 1 ? 'step' : 'steps'} in cell
+                </span>
+              </div>
+
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={onUndoCustomDegree}
                   disabled={customDegrees.length === 0}
-                  className="min-h-[36px] rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  className="min-h-[40px] rounded-xl border border-slate-700 bg-slate-800 px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
                 >
                   Undo
                 </button>
@@ -299,24 +307,43 @@ export function MelodicControls({
                   type="button"
                   onClick={onClearCustomDegrees}
                   disabled={customDegrees.length === 0}
-                  className="min-h-[36px] rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  className="min-h-[40px] rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition"
                 >
                   Clear
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {degreeButtons.map((deg) => (
-                <button
-                  key={deg}
-                  type="button"
-                  onClick={() => onAddCustomDegree(deg)}
-                  className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm font-mono font-bold text-slate-100 hover:border-emerald-500/70 hover:bg-slate-800 active:scale-[0.97] transition"
-                >
-                  {deg === 8 ? '8 (Oct)' : deg}
-                </button>
-              ))}
+            {/* Tap-to-add Degree Palette */}
+            <div className="space-y-1.5">
+              <span className="block text-xs text-slate-400">
+                Tap scale degrees to append to your cell:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {degreeButtons.map((deg) => {
+                  const degreeNote =
+                    deg === 8
+                      ? resolvedNotes[0]?.note
+                      : resolvedNotes[deg - 1]?.note;
+                  return (
+                    <button
+                      key={deg}
+                      type="button"
+                      onClick={() => onAddCustomDegree(deg)}
+                      className="min-h-[48px] min-w-[52px] flex flex-col items-center justify-center rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-slate-100 hover:border-emerald-500/70 hover:bg-slate-800 active:scale-[0.97] transition"
+                    >
+                      <span className="text-sm font-mono font-bold">
+                        {deg === 8 ? '8 (Oct)' : deg}
+                      </span>
+                      {degreeNote && (
+                        <span className="text-[10px] font-mono text-slate-400">
+                          {degreeNote}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}
