@@ -3,6 +3,23 @@ import { ensureAudioContext } from './context';
 import { playMetronomeClick, playSynthTone } from './synth';
 import { clampBpm } from './tapTempo';
 
+export type MelodicSubdivision = 'quarter' | 'eighth' | 'triplet' | 'sixteenth';
+
+export const SUBDIVISION_BEATS: Record<MelodicSubdivision, number> = {
+  quarter: 1,
+  eighth: 0.5,
+  triplet: 1 / 3,
+  sixteenth: 0.25,
+};
+
+export interface MelodicNoteEvent {
+  frequencyHz: number;
+  /** Optional explicit duration in quarter-note beats; falls back to active subdivision. */
+  durationBeats?: number;
+  isRest?: boolean;
+  accent?: boolean;
+}
+
 export interface BeatEvent {
   /** 0-based beat index within the current measure. */
   beatInBar: number;
@@ -20,6 +37,8 @@ export interface SchedulerOptions {
   metronomeEnabled?: boolean;
   loop?: boolean;
   pattern?: RhythmPattern | null;
+  melodicSequence?: MelodicNoteEvent[] | null;
+  subdivision?: MelodicSubdivision;
   /** Base pitch in Hz for Phase 1 rhythm tones (defaults to 392 Hz / G4). */
   rhythmFrequencyHz?: number;
   /** How often the lookahead loop checks for upcoming events (ms). */
@@ -30,7 +49,9 @@ export interface SchedulerOptions {
   onScheduleBeat?: (event: BeatEvent, ctx: AudioContext) => void;
   /** Synchronized UI callback fired when a rhythm event becomes active (or null on stop). */
   onActiveEventChange?: (eventIndex: number | null) => void;
-  /** Fired when a non-looping pattern finishes playback. */
+  /** Synchronized UI callback fired when a melodic step becomes active (or null on stop). */
+  onActiveMelodicStepChange?: (stepIndex: number | null) => void;
+  /** Fired when a non-looping pattern or melodic sequence finishes playback. */
   onPlaybackEnd?: () => void;
 }
 
@@ -51,9 +72,8 @@ export const TIME_SIGNATURE_SPECS: Record<TimeSignature, TimeSignatureSpec> = {
 
 /**
  * Web Audio API lookahead scheduler.
- * Uses a lightweight timer only to wake up and schedule audio events onto
- * `AudioContext.currentTime` ahead of playback, ensuring sample-accurate timing
- * for both the metronome and rhythmic pattern playback.
+ * Schedules metronome clicks, Phase 1 rhythm patterns, and Phase 2 melodic/subdivision
+ * sequences onto `AudioContext.currentTime` ahead of playback.
  */
 export class LookaheadScheduler {
   private bpm: number;
@@ -61,11 +81,14 @@ export class LookaheadScheduler {
   private metronomeEnabled: boolean;
   private loop: boolean;
   private pattern: RhythmPattern | null;
+  private melodicSequence: MelodicNoteEvent[] | null;
+  private subdivision: MelodicSubdivision;
   private rhythmFrequencyHz: number;
   private readonly lookaheadMs: number;
   private readonly scheduleAheadSeconds: number;
   private readonly onScheduleBeat?: (event: BeatEvent, ctx: AudioContext) => void;
   private readonly onActiveEventChange?: (eventIndex: number | null) => void;
+  private readonly onActiveMelodicStepChange?: (stepIndex: number | null) => void;
   private readonly onPlaybackEnd?: () => void;
 
   private ctx: AudioContext | null = null;
@@ -83,17 +106,25 @@ export class LookaheadScheduler {
   private currentEventIndex = 0;
   private patternDoneScheduling = false;
 
+  // Melodic sequence timeline state
+  private nextMelodicEventTime = 0;
+  private currentMelodicIndex = 0;
+  private melodicDoneScheduling = false;
+
   constructor(options: SchedulerOptions = {}) {
     this.bpm = clampBpm(options.bpm ?? 100);
     this.timeSignature = options.timeSignature ?? '4/4';
     this.metronomeEnabled = options.metronomeEnabled ?? true;
     this.loop = options.loop ?? true;
     this.pattern = options.pattern ?? null;
+    this.melodicSequence = options.melodicSequence ?? null;
+    this.subdivision = options.subdivision ?? 'eighth';
     this.rhythmFrequencyHz = options.rhythmFrequencyHz ?? 392.0;
     this.lookaheadMs = options.lookaheadMs ?? 25;
     this.scheduleAheadSeconds = options.scheduleAheadSeconds ?? 0.1;
     this.onScheduleBeat = options.onScheduleBeat;
     this.onActiveEventChange = options.onActiveEventChange;
+    this.onActiveMelodicStepChange = options.onActiveMelodicStepChange;
     this.onPlaybackEnd = options.onPlaybackEnd;
   }
 
@@ -114,6 +145,10 @@ export class LookaheadScheduler {
     this.nextPatternEventTime = anchorTime;
     this.patternDoneScheduling = false;
 
+    this.currentMelodicIndex = 0;
+    this.nextMelodicEventTime = anchorTime;
+    this.melodicDoneScheduling = false;
+
     this.scheduleLoop();
     this.timerId = window.setInterval(() => this.scheduleLoop(), this.lookaheadMs);
   }
@@ -129,6 +164,7 @@ export class LookaheadScheduler {
     }
     this.uiTimeouts.clear();
     this.onActiveEventChange?.(null);
+    this.onActiveMelodicStepChange?.(null);
   }
 
   isRunning(): boolean {
@@ -178,6 +214,25 @@ export class LookaheadScheduler {
     }
   }
 
+  setMelodicSequence(
+    notes: MelodicNoteEvent[] | null,
+    subdivision?: MelodicSubdivision,
+  ): void {
+    this.melodicSequence = notes;
+    if (subdivision) {
+      this.subdivision = subdivision;
+    }
+    this.currentMelodicIndex = 0;
+  }
+
+  getSubdivision(): MelodicSubdivision {
+    return this.subdivision;
+  }
+
+  setSubdivision(subdivision: MelodicSubdivision): void {
+    this.subdivision = subdivision;
+  }
+
   private getQuarterDurationSeconds(): number {
     return 60 / this.bpm;
   }
@@ -199,15 +254,24 @@ export class LookaheadScheduler {
     this.uiTimeouts.add(id);
   }
 
+  private isNonLoopingSequenceFinished(): boolean {
+    const hasPattern = Boolean(this.pattern?.events.length);
+    const hasMelodic = Boolean(this.melodicSequence?.length);
+    if (hasPattern && !this.patternDoneScheduling) return false;
+    if (hasMelodic && !this.melodicDoneScheduling) return false;
+    return hasPattern || hasMelodic;
+  }
+
   private scheduleLoop(): void {
     if (!this.running || !this.ctx) {
       return;
     }
 
     const horizon = this.ctx.currentTime + this.scheduleAheadSeconds;
+    const allDone = this.isNonLoopingSequenceFinished();
 
     // 1. Schedule metronome beats
-    while (this.nextBeatTime < horizon && !this.patternDoneScheduling) {
+    while (this.nextBeatTime < horizon && !allDone) {
       const beatDurationSeconds = this.getBeatDurationSeconds();
       const beatEvent: BeatEvent = {
         beatInBar: this.currentBeatInBar,
@@ -232,46 +296,86 @@ export class LookaheadScheduler {
       this.advanceBeat(beatDurationSeconds);
     }
 
-    // 2. Schedule rhythm pattern events
+    // 2. Schedule Phase 1 rhythm pattern events
     const events = this.pattern?.events;
-    if (!events || events.length === 0) {
-      return;
+    if (events && events.length > 0) {
+      while (!this.patternDoneScheduling && this.nextPatternEventTime < horizon) {
+        const idx = this.currentEventIndex;
+        const event = events[idx];
+        const eventDurationSec =
+          event.durationBeats * this.getQuarterDurationSeconds();
+
+        if (!event.isRest) {
+          const toneDuration = Math.max(0.035, eventDurationSec * 0.85);
+          const freq = event.accent
+            ? this.rhythmFrequencyHz * 1.12246
+            : this.rhythmFrequencyHz;
+          playSynthTone(this.ctx, this.nextPatternEventTime, freq, toneDuration, {
+            gain: event.accent ? 0.28 : 0.21,
+          });
+        }
+
+        this.scheduleUiCallback(this.nextPatternEventTime, () => {
+          this.onActiveEventChange?.(idx);
+        });
+
+        this.nextPatternEventTime += eventDurationSec;
+        this.currentEventIndex += 1;
+
+        if (this.currentEventIndex >= events.length) {
+          if (this.loop) {
+            this.currentEventIndex = 0;
+          } else {
+            this.patternDoneScheduling = true;
+            const endTime = this.nextPatternEventTime;
+            this.scheduleUiCallback(endTime, () => {
+              this.stop();
+              this.onPlaybackEnd?.();
+            });
+          }
+        }
+      }
     }
 
-    while (!this.patternDoneScheduling && this.nextPatternEventTime < horizon) {
-      const idx = this.currentEventIndex;
-      const event = events[idx];
-      const eventDurationSec =
-        event.durationBeats * this.getQuarterDurationSeconds();
+    // 3. Schedule Phase 2 melodic sequence events with rhythmic subdivision
+    const melodic = this.melodicSequence;
+    if (melodic && melodic.length > 0) {
+      const defaultBeats = SUBDIVISION_BEATS[this.subdivision];
+      while (!this.melodicDoneScheduling && this.nextMelodicEventTime < horizon) {
+        const idx = this.currentMelodicIndex;
+        const note = melodic[idx];
+        const durationBeats = note.durationBeats ?? defaultBeats;
+        const noteDurationSec = durationBeats * this.getQuarterDurationSeconds();
 
-      if (!event.isRest) {
-        // Leave a slight gap between repeated notes for crisp rhythmic articulation
-        const toneDuration = Math.max(0.035, eventDurationSec * 0.85);
-        const freq = event.accent
-          ? this.rhythmFrequencyHz * 1.12246 // +2 semitones for accented figures
-          : this.rhythmFrequencyHz;
-        playSynthTone(this.ctx, this.nextPatternEventTime, freq, toneDuration, {
-          gain: event.accent ? 0.28 : 0.21,
+        if (!note.isRest && note.frequencyHz > 0) {
+          const toneDuration = Math.max(0.04, noteDurationSec * 0.88);
+          playSynthTone(
+            this.ctx,
+            this.nextMelodicEventTime,
+            note.frequencyHz,
+            toneDuration,
+            { gain: note.accent ? 0.28 : 0.22 },
+          );
+        }
+
+        this.scheduleUiCallback(this.nextMelodicEventTime, () => {
+          this.onActiveMelodicStepChange?.(idx);
         });
-      }
 
-      this.scheduleUiCallback(this.nextPatternEventTime, () => {
-        this.onActiveEventChange?.(idx);
-      });
+        this.nextMelodicEventTime += noteDurationSec;
+        this.currentMelodicIndex += 1;
 
-      this.nextPatternEventTime += eventDurationSec;
-      this.currentEventIndex += 1;
-
-      if (this.currentEventIndex >= events.length) {
-        if (this.loop) {
-          this.currentEventIndex = 0;
-        } else {
-          this.patternDoneScheduling = true;
-          const endTime = this.nextPatternEventTime;
-          this.scheduleUiCallback(endTime, () => {
-            this.stop();
-            this.onPlaybackEnd?.();
-          });
+        if (this.currentMelodicIndex >= melodic.length) {
+          if (this.loop) {
+            this.currentMelodicIndex = 0;
+          } else {
+            this.melodicDoneScheduling = true;
+            const endTime = this.nextMelodicEventTime;
+            this.scheduleUiCallback(endTime, () => {
+              this.stop();
+              this.onPlaybackEnd?.();
+            });
+          }
         }
       }
     }

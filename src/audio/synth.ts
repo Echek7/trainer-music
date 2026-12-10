@@ -55,7 +55,7 @@ export function playSynthTone(
     waveform = 'triangle',
     gain = 0.22,
     isRest = false,
-    filterCutoffHz = 1400,
+    filterCutoffHz = Math.max(1400, frequencyHz * 3.5),
   } = options;
 
   if (isRest || frequencyHz <= 0 || durationSeconds <= 0) {
