@@ -19,8 +19,8 @@ export function PianoKeyboard({
   root,
   intervals,
   activeMidi,
-  startMidi = 48,
-  endMidi = 79,
+  startMidi = 40,
+  endMidi = 84,
 }: PianoKeyboardProps) {
   const keys = useMemo(
     () => getKeyboardNotes(root, intervals, startMidi, endMidi),
@@ -28,10 +28,10 @@ export function PianoKeyboard({
   );
 
   const whiteKeys = useMemo(() => keys.filter((k) => !k.isBlackKey), [keys]);
-  const whiteWidth = 38;
-  const whiteHeight = 144;
-  const blackWidth = 24;
-  const blackHeight = 90;
+  const whiteWidth = 34;
+  const whiteHeight = 140;
+  const blackWidth = 22;
+  const blackHeight = 86;
   const totalWidth = whiteKeys.length * whiteWidth;
 
   // Map each MIDI key to its horizontal X position

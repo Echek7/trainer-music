@@ -4,6 +4,7 @@ import {
   MODES,
   ROOT_NOTES,
   SCALES,
+  SCALE_CHARACTERISTICS,
   getScaleNotes,
   getSemitoneSteps,
 } from '../data/scalesAndModes';
@@ -14,15 +15,25 @@ export interface ScaleOrModeSelection {
   id: string;
 }
 
+export type PatternSourceMode = 'preset' | 'custom';
+
 interface MelodicControlsProps {
   root: NoteName;
   scaleOrMode: ScaleOrModeSelection;
+  patternMode: PatternSourceMode;
   patternId: string;
+  customDegrees: number[];
   subdivision: MelodicSubdivision;
+  roundTrip: boolean;
   onRootChange: (root: NoteName) => void;
   onScaleOrModeChange: (sel: ScaleOrModeSelection) => void;
+  onPatternModeChange: (mode: PatternSourceMode) => void;
   onPatternChange: (patternId: string) => void;
+  onAddCustomDegree: (degree: number) => void;
+  onUndoCustomDegree: () => void;
+  onClearCustomDegrees: () => void;
   onSubdivisionChange: (subdivision: MelodicSubdivision) => void;
+  onToggleRoundTrip: () => void;
 }
 
 const SUBDIVISION_OPTIONS: { value: MelodicSubdivision; label: string }[] = [
@@ -33,17 +44,26 @@ const SUBDIVISION_OPTIONS: { value: MelodicSubdivision; label: string }[] = [
 ];
 
 /**
- * Phase 2 control panel for Root Note, Scale/Mode, Melodic Pattern, and Subdivision.
+ * Phase 2 control panel for Root Note, Scale/Mode (with theory clarity),
+ * Preset or Custom Degree Pattern, 2-octave Round-Trip, and Subdivision.
  */
 export function MelodicControls({
   root,
   scaleOrMode,
+  patternMode,
   patternId,
+  customDegrees,
   subdivision,
+  roundTrip,
   onRootChange,
   onScaleOrModeChange,
+  onPatternModeChange,
   onPatternChange,
+  onAddCustomDegree,
+  onUndoCustomDegree,
+  onClearCustomDegrees,
   onSubdivisionChange,
+  onToggleRoundTrip,
 }: MelodicControlsProps) {
   const activeScale =
     scaleOrMode.kind === 'scale'
@@ -58,6 +78,9 @@ export function MelodicControls({
   const degreeLabels = activeScale?.degreeLabels;
   const resolvedNotes = getScaleNotes(root, intervals, degreeLabels);
   const steps = getSemitoneSteps(intervals);
+  const characteristic =
+    activeMode?.characteristicNote ??
+    (activeScale ? SCALE_CHARACTERISTICS[activeScale.id] : undefined);
 
   const patternIdx = Math.max(
     0,
@@ -71,6 +94,12 @@ export function MelodicControls({
     const [kind, id] = value.split(':') as ['scale' | 'mode', string];
     onScaleOrModeChange({ kind, id });
   };
+
+  // Degree buttons for Custom Pattern (1..scaleLen plus 8 for octave)
+  const degreeButtons = [
+    ...Array.from({ length: intervals.length }, (_, i) => i + 1),
+    8,
+  ];
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 space-y-5">
@@ -97,7 +126,7 @@ export function MelodicControls({
         </div>
       </div>
 
-      {/* Scale / Mode & Info */}
+      {/* Scale / Mode & Theory Info */}
       <div className="space-y-2.5">
         <label
           htmlFor="scale-mode-select"
@@ -127,80 +156,169 @@ export function MelodicControls({
           </optgroup>
         </select>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 text-xs">
-          <span className="text-slate-400">
-            Notes:{' '}
-            <strong className="font-mono text-slate-100">
-              {resolvedNotes.map((n) => n.note).join(' · ')}
-            </strong>
-          </span>
-          <span className="text-slate-400">
-            Formula:{' '}
-            <strong className="font-mono text-sky-300">
-              {resolvedNotes.map((n) => n.degreeLabel).join(' ')}
-            </strong>
-          </span>
-          <span className="text-slate-400">
-            Steps:{' '}
-            <strong className="font-mono text-slate-300">
-              {steps.join('-')}
-            </strong>
-          </span>
-          {activeMode?.characteristicNote && (
+        <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="text-slate-400">
-              Characteristic:{' '}
-              <strong className="font-mono text-emerald-300">
-                {activeMode.characteristicNote}
+              Notes:{' '}
+              <strong className="font-mono text-slate-100">
+                {resolvedNotes.map((n) => n.note).join(' · ')}
               </strong>
             </span>
-          )}
+            <span className="text-slate-400">
+              Formula:{' '}
+              <strong className="font-mono text-sky-300">
+                {resolvedNotes.map((n) => n.degreeLabel).join(' ')}
+              </strong>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="text-slate-400">
+              Step intervals (semitones between consecutive notes):{' '}
+              <strong className="font-mono text-slate-200">
+                {steps.join('-')}
+              </strong>
+            </span>
+            {characteristic && (
+              <span className="text-slate-400">
+                Characteristic:{' '}
+                <strong className="text-emerald-300">{characteristic}</strong>
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Melodic / Interval Pattern */}
-      <div className="space-y-2">
-        <label
-          htmlFor="pattern-select"
-          className="block text-xs font-semibold uppercase tracking-wider text-slate-400"
-        >
-          Melodic / Interval Pattern
-        </label>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={patternIdx <= 0}
-            onClick={() => onPatternChange(MELODIC_PATTERNS[patternIdx - 1].id)}
-            aria-label="Previous pattern"
-            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800/80 text-lg font-bold text-slate-100 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed transition"
-          >
-            &lt;
-          </button>
+      {/* Melodic / Interval Pattern (Preset or Custom) */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Melodic / Interval Pattern
+          </span>
 
-          <select
-            id="pattern-select"
-            value={activePattern.id}
-            onChange={(e) => onPatternChange(e.target.value)}
-            className="min-h-[48px] flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm font-medium text-slate-100 focus:border-emerald-500 focus:outline-none cursor-pointer"
-          >
-            {MELODIC_PATTERNS.map((p, idx) => (
-              <option key={p.id} value={p.id}>
-                {idx + 1}. {p.name}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleRoundTrip}
+              aria-pressed={roundTrip}
+              className={`min-h-[36px] rounded-lg border px-3 py-1 text-xs font-semibold transition ${
+                roundTrip
+                  ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                  : 'border-slate-700 bg-slate-800/70 text-slate-400'
+              }`}
+            >
+              2-Octave Round-Trip: {roundTrip ? 'On' : 'Off'}
+            </button>
 
-          <button
-            type="button"
-            disabled={patternIdx >= MELODIC_PATTERNS.length - 1}
-            onClick={() => onPatternChange(MELODIC_PATTERNS[patternIdx + 1].id)}
-            aria-label="Next pattern"
-            className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800/80 text-lg font-bold text-slate-100 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed transition"
-          >
-            &gt;
-          </button>
+            <div className="grid grid-cols-2 rounded-lg bg-slate-950 p-0.5 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => onPatternModeChange('preset')}
+                className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition ${
+                  patternMode === 'preset'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Presets
+              </button>
+              <button
+                type="button"
+                onClick={() => onPatternModeChange('custom')}
+                className={`min-h-[34px] rounded-md px-3 text-xs font-semibold transition ${
+                  patternMode === 'custom'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Custom
+              </button>
+            </div>
+          </div>
         </div>
-        {activePattern.description && (
-          <p className="text-xs text-slate-400">{activePattern.description}</p>
+
+        {patternMode === 'preset' ? (
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={patternIdx <= 0}
+                onClick={() => onPatternChange(MELODIC_PATTERNS[patternIdx - 1].id)}
+                aria-label="Previous pattern"
+                className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800/80 text-lg font-bold text-slate-100 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed transition"
+              >
+                &lt;
+              </button>
+
+              <select
+                id="pattern-select"
+                aria-label="Melodic or interval pattern"
+                value={activePattern.id}
+                onChange={(e) => onPatternChange(e.target.value)}
+                className="min-h-[48px] flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm font-medium text-slate-100 focus:border-emerald-500 focus:outline-none cursor-pointer"
+              >
+                {MELODIC_PATTERNS.map((p, idx) => (
+                  <option key={p.id} value={p.id}>
+                    {idx + 1}. {p.name}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                disabled={patternIdx >= MELODIC_PATTERNS.length - 1}
+                onClick={() => onPatternChange(MELODIC_PATTERNS[patternIdx + 1].id)}
+                aria-label="Next pattern"
+                className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800/80 text-lg font-bold text-slate-100 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed transition"
+              >
+                &gt;
+              </button>
+            </div>
+            {activePattern.description && (
+              <p className="text-xs text-slate-400">{activePattern.description}</p>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-slate-300">
+                Tap scale degrees to build your cell:{' '}
+                <strong className="font-mono text-emerald-300">
+                  {customDegrees.length > 0 ? customDegrees.join(' - ') : 'Empty'}
+                </strong>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onUndoCustomDegree}
+                  disabled={customDegrees.length === 0}
+                  className="min-h-[36px] rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  onClick={onClearCustomDegrees}
+                  disabled={customDegrees.length === 0}
+                  className="min-h-[36px] rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {degreeButtons.map((deg) => (
+                <button
+                  key={deg}
+                  type="button"
+                  onClick={() => onAddCustomDegree(deg)}
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-700 bg-slate-900 px-3 text-sm font-mono font-bold text-slate-100 hover:border-emerald-500/70 hover:bg-slate-800 active:scale-[0.97] transition"
+                >
+                  {deg === 8 ? '8 (Oct)' : deg}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
       </div>
 

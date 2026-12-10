@@ -106,7 +106,9 @@ export class LookaheadScheduler {
   private currentEventIndex = 0;
   private patternDoneScheduling = false;
 
-  // Melodic sequence timeline state
+  // Melodic sequence timeline state (beat-grid locked for zero triplet drift)
+  private melodicBeatStartTime = 0;
+  private melodicSubStepInBeat = 0;
   private nextMelodicEventTime = 0;
   private currentMelodicIndex = 0;
   private melodicDoneScheduling = false;
@@ -146,6 +148,8 @@ export class LookaheadScheduler {
     this.patternDoneScheduling = false;
 
     this.currentMelodicIndex = 0;
+    this.melodicBeatStartTime = anchorTime;
+    this.melodicSubStepInBeat = 0;
     this.nextMelodicEventTime = anchorTime;
     this.melodicDoneScheduling = false;
 
@@ -337,24 +341,37 @@ export class LookaheadScheduler {
       }
     }
 
-    // 3. Schedule Phase 2 melodic sequence events with rhythmic subdivision
+    // 3. Schedule Phase 2 melodic sequence events with beat-grid-locked subdivision
     const melodic = this.melodicSequence;
     if (melodic && melodic.length > 0) {
-      const defaultBeats = SUBDIVISION_BEATS[this.subdivision];
+      const subdivisionsPerBeat: Record<MelodicSubdivision, number> = {
+        quarter: 1,
+        eighth: 2,
+        triplet: 3,
+        sixteenth: 4,
+      };
+      const stepsPerBeat = subdivisionsPerBeat[this.subdivision];
+      const quarterSec = this.getQuarterDurationSeconds();
+
       while (!this.melodicDoneScheduling && this.nextMelodicEventTime < horizon) {
         const idx = this.currentMelodicIndex;
         const note = melodic[idx];
-        const durationBeats = note.durationBeats ?? defaultBeats;
-        const noteDurationSec = durationBeats * this.getQuarterDurationSeconds();
+        const noteDurationSec =
+          note.durationBeats !== undefined
+            ? note.durationBeats * quarterSec
+            : quarterSec / stepsPerBeat;
 
         if (!note.isRest && note.frequencyHz > 0) {
-          const toneDuration = Math.max(0.04, noteDurationSec * 0.88);
+          // Crisp articulation (78% gate) so triplets and 16ths stay distinct at 40–200 BPM
+          const toneDuration = Math.max(0.032, noteDurationSec * 0.78);
+          const isBeatDownbeat = this.melodicSubStepInBeat === 0;
+          const gain = note.accent ? 0.28 : isBeatDownbeat ? 0.24 : 0.19;
           playSynthTone(
             this.ctx,
             this.nextMelodicEventTime,
             note.frequencyHz,
             toneDuration,
-            { gain: note.accent ? 0.28 : 0.22 },
+            { gain },
           );
         }
 
@@ -362,7 +379,21 @@ export class LookaheadScheduler {
           this.onActiveMelodicStepChange?.(idx);
         });
 
-        this.nextMelodicEventTime += noteDurationSec;
+        if (note.durationBeats !== undefined) {
+          this.nextMelodicEventTime += noteDurationSec;
+          this.melodicBeatStartTime = this.nextMelodicEventTime;
+          this.melodicSubStepInBeat = 0;
+        } else {
+          this.melodicSubStepInBeat += 1;
+          if (this.melodicSubStepInBeat >= stepsPerBeat) {
+            this.melodicSubStepInBeat = 0;
+            this.melodicBeatStartTime += quarterSec;
+          }
+          this.nextMelodicEventTime =
+            this.melodicBeatStartTime +
+            (this.melodicSubStepInBeat * quarterSec) / stepsPerBeat;
+        }
+
         this.currentMelodicIndex += 1;
 
         if (this.currentMelodicIndex >= melodic.length) {

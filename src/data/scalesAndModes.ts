@@ -124,6 +124,17 @@ export const SCALES: Scale[] = [
   },
 ];
 
+/** Characteristic musical color notes for each core scale. */
+export const SCALE_CHARACTERISTICS: Record<string, string> = {
+  major: 'Bright major 3rd & leading-tone 7th',
+  natural_minor: 'Dark b3, b6, and b7',
+  harmonic_minor: 'Raised 7th leading tone & b6–7 augmented-2nd color',
+  melodic_minor: 'Minor b3 with raised 6th & 7th',
+  major_pentatonic: 'Open 5-note major (no 4th or 7th)',
+  minor_pentatonic: '5-note minor core (1, b3, 4, 5, b7)',
+  blues: '5-position minor pentatonic + b5 blue note',
+};
+
 /**
  * Phase 2: All 7 Church Modes derived from the Major scale.
  */
@@ -205,6 +216,13 @@ export interface FretboardPositionNote {
   isRoot: boolean;
 }
 
+export interface GuitarPositionRange {
+  position: number;
+  label: string;
+  minFret: number;
+  maxFret: number;
+}
+
 export interface KeyboardNote {
   midi: number;
   note: NoteName;
@@ -238,6 +256,14 @@ const BLACK_KEY_SEMITONES = new Set([1, 3, 6, 8, 10]);
 /** Converts a MIDI note number to frequency in Hz (A4 = 440 Hz). */
 export function midiToFrequencyHz(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+/** Returns the lowest guitar-range root MIDI note (E2=40 through Eb3=51) for 2-octave traversal. */
+export function getGuitarRootStartMidi(root: NoteName): number {
+  const rootSemitone = NOTE_TO_SEMITONE[root];
+  const lowEMidi = GUITAR_STANDARD_TUNING_MIDI[0]; // 40 (E2)
+  const offset = (rootSemitone - (lowEMidi % 12) + 12) % 12;
+  return lowEMidi + offset;
 }
 
 /** Returns a canonical NoteName for a semitone (0–11), respecting flat/sharp key preference. */
@@ -284,21 +310,34 @@ export function getSemitoneSteps(intervals: number[]): number[] {
 }
 
 /**
- * Computes a 4-fret guitar box window (1..5) anchored to the root on the 6th string.
+ * Generates guitar neck positions without CAGED labels:
+ * - 7 positions (Pos 1–7) for 7-note scales and church modes
+ * - 5 positions (Pos 1–5) for major/minor pentatonic and blues (including b5)
  */
-export function getFretboardBoxRange(
+export function getGuitarPositions(
   root: NoteName,
-  boxIndex: 1 | 2 | 3 | 4 | 5 = 1,
-): { minFret: number; maxFret: number } {
+  intervals: number[],
+  scaleId?: string,
+): GuitarPositionRange[] {
   const rootSemitone = NOTE_TO_SEMITONE[root];
   const lowESemitone = GUITAR_STANDARD_TUNING_MIDI[0] % 12; // E = 4
   const baseRootFret = (rootSemitone - lowESemitone + 12) % 12;
-  const boxOffsets = [0, 2, 4, 7, 9];
-  const start = (baseRootFret + boxOffsets[boxIndex - 1]) % 12;
-  return {
-    minFret: start,
-    maxFret: start + 4,
-  };
+
+  // Blues uses its 5-position minor pentatonic framework with the b5 included
+  const anchorIntervals =
+    scaleId === 'blues' ? [0, 3, 5, 7, 10] : intervals;
+
+  return anchorIntervals.map((interval, idx) => {
+    const startFret = (baseRootFret + interval) % 12;
+    const minFret = startFret;
+    const maxFret = Math.min(15, startFret + 4);
+    return {
+      position: idx + 1,
+      label: `Pos ${idx + 1}`,
+      minFret,
+      maxFret,
+    };
+  });
 }
 
 /**
@@ -342,13 +381,13 @@ export function getFretboardPositions(
 
 /**
  * Generates piano keyboard note mappings across [startMidi, endMidi]
- * (defaults to C3=48 through C5=72).
+ * (defaults to E2=40 through G5=79 to cover 2-octave guitar/piano ranges for all 12 roots).
  */
 export function getKeyboardNotes(
   root: NoteName,
   intervals: number[],
-  startMidi = 48,
-  endMidi = 72,
+  startMidi = 40,
+  endMidi = 79,
 ): KeyboardNote[] {
   const rootSemitone = NOTE_TO_SEMITONE[root];
   const preferFlats = FLAT_ROOTS.has(root);

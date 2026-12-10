@@ -8,35 +8,31 @@ import {
 import {
   MelodicControls,
   TransportControls,
+  type PatternSourceMode,
   type ScaleOrModeSelection,
 } from '../components';
 import {
   MELODIC_PATTERNS,
   resolvePatternToNotes,
 } from '../data/melodicPatterns';
-import { MODES, SCALES } from '../data/scalesAndModes';
-import type { NoteName } from '../types';
+import {
+  MODES,
+  SCALES,
+  getGuitarPositions,
+} from '../data/scalesAndModes';
+import type { NoteName, Pattern } from '../types';
 import {
   GuitarFretboard,
   PianoKeyboard,
-  type FretboardBoxOption,
+  type GuitarPositionOption,
 } from '../visualization';
 
 type InstrumentView = 'guitar' | 'piano';
 
-const GUITAR_BOX_OPTIONS: { value: FretboardBoxOption; label: string }[] = [
-  { value: 'all', label: 'All (0–15)' },
-  { value: 1, label: 'Box 1' },
-  { value: 2, label: 'Box 2' },
-  { value: 3, label: 'Box 3' },
-  { value: 4, label: 'Box 4' },
-  { value: 5, label: 'Box 5' },
-];
-
 /**
  * Main Phase 2 Melodic & Scale Trainer view.
- * Combines root/scale/mode/pattern/subdivision controls with Guitar-first
- * and Piano visualizations synchronized to the LookaheadScheduler.
+ * Combines 2-octave round-trip pattern traversal, 7/5-position guitar neck views,
+ * custom degree pattern builder, and beat-locked subdivisions.
  */
 export function MelodicTrainerPage() {
   const [root, setRoot] = useState<NoteName>('C');
@@ -44,13 +40,17 @@ export function MelodicTrainerPage() {
     kind: 'scale',
     id: 'major',
   });
+  const [patternMode, setPatternMode] = useState<PatternSourceMode>('preset');
   const [patternId, setPatternId] = useState<string>(MELODIC_PATTERNS[0].id);
-  const [subdivision, setSubdivision] = useState<MelodicSubdivision>('eighth');
+  const [customDegrees, setCustomDegrees] = useState<number[]>([1, 3, 5]);
+  const [roundTrip, setRoundTrip] = useState(true);
+  const [subdivision, setSubdivision] = useState<MelodicSubdivision>('triplet');
 
   const [instrument, setInstrument] = useState<InstrumentView>('guitar');
-  const [guitarBox, setGuitarBox] = useState<FretboardBoxOption>('all');
+  const [guitarPosition, setGuitarPosition] =
+    useState<GuitarPositionOption>('all');
 
-  const [bpm, setBpm] = useState(92);
+  const [bpm, setBpm] = useState(88);
   const [metronomeEnabled, setMetronomeEnabled] = useState(true);
   const [loopEnabled, setLoopEnabled] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -60,6 +60,9 @@ export function MelodicTrainerPage() {
   const schedulerRef = useRef<LookaheadScheduler | null>(null);
   const tapTempoRef = useRef(createTapTempo());
 
+  const activeScaleId =
+    scaleOrMode.kind === 'scale' ? scaleOrMode.id : undefined;
+
   const activeIntervals = useMemo(() => {
     if (scaleOrMode.kind === 'scale') {
       return (SCALES.find((s) => s.id === scaleOrMode.id) ?? SCALES[0]).intervals;
@@ -67,14 +70,36 @@ export function MelodicTrainerPage() {
     return (MODES.find((m) => m.id === scaleOrMode.id) ?? MODES[0]).intervals;
   }, [scaleOrMode]);
 
-  const activePattern = useMemo(
-    () => MELODIC_PATTERNS.find((p) => p.id === patternId) ?? MELODIC_PATTERNS[0],
-    [patternId],
+  const positionOptions = useMemo(
+    () => getGuitarPositions(root, activeIntervals, activeScaleId),
+    [root, activeIntervals, activeScaleId],
   );
 
+  // Clamp guitarPosition if switching from a 7-position scale to a 5-position scale
+  const effectiveGuitarPosition: GuitarPositionOption = useMemo(() => {
+    if (guitarPosition === 'all') return 'all';
+    return guitarPosition <= positionOptions.length ? guitarPosition : 'all';
+  }, [guitarPosition, positionOptions.length]);
+
+  const activePattern: Pattern = useMemo(() => {
+    if (patternMode === 'custom') {
+      return {
+        id: 'custom-pattern',
+        name: 'Custom Pattern',
+        degreeSequence: customDegrees,
+        direction: 'ascending',
+      };
+    }
+    return MELODIC_PATTERNS.find((p) => p.id === patternId) ?? MELODIC_PATTERNS[0];
+  }, [patternMode, patternId, customDegrees]);
+
   const resolvedNotes = useMemo(
-    () => resolvePatternToNotes(activePattern, root, activeIntervals, 48),
-    [activePattern, root, activeIntervals],
+    () =>
+      resolvePatternToNotes(activePattern, root, activeIntervals, {
+        octaves: 2,
+        roundTrip,
+      }),
+    [activePattern, root, activeIntervals, roundTrip],
   );
 
   const melodicSequence: MelodicNoteEvent[] = useMemo(
@@ -179,7 +204,7 @@ export function MelodicTrainerPage() {
 
   return (
     <div className="space-y-5">
-      {/* Instrument Switch & Guitar Box Selector */}
+      {/* Instrument Switch & Scale-Aware Position Selector */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-3 sm:p-4">
         <div
           className="grid grid-cols-2 rounded-xl bg-slate-950 p-1 border border-slate-800"
@@ -215,19 +240,34 @@ export function MelodicTrainerPage() {
         </div>
 
         {instrument === 'guitar' && (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Guitar position box">
-            {GUITAR_BOX_OPTIONS.map((opt) => (
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Guitar neck position"
+          >
+            <button
+              type="button"
+              onClick={() => setGuitarPosition('all')}
+              className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                effectiveGuitarPosition === 'all'
+                  ? 'border-sky-500 bg-sky-500/20 text-sky-300'
+                  : 'border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              All (0–15)
+            </button>
+            {positionOptions.map((pos) => (
               <button
-                key={String(opt.value)}
+                key={pos.position}
                 type="button"
-                onClick={() => setGuitarBox(opt.value)}
+                onClick={() => setGuitarPosition(pos.position)}
                 className={`min-h-[40px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                  guitarBox === opt.value
+                  effectiveGuitarPosition === pos.position
                     ? 'border-sky-500 bg-sky-500/20 text-sky-300'
                     : 'border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-800'
                 }`}
               >
-                {opt.label}
+                {pos.label}
               </button>
             ))}
           </div>
@@ -239,7 +279,8 @@ export function MelodicTrainerPage() {
         <GuitarFretboard
           root={root}
           intervals={activeIntervals}
-          box={guitarBox}
+          scaleId={activeScaleId}
+          position={effectiveGuitarPosition}
           activeMidi={activeMidi}
         />
       ) : (
@@ -250,13 +291,15 @@ export function MelodicTrainerPage() {
         />
       )}
 
-      {/* Live Pattern Note Sequence Strip */}
+      {/* Live 2-Octave Pattern Note Sequence Strip */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3 sm:p-4">
         <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-wider text-slate-400">
-          <span>Active Pattern Sequence</span>
+          <span>
+            Active Sequence (2 Octaves{roundTrip ? ' · Round-Trip' : ''})
+          </span>
           <span>{resolvedNotes.length} notes</span>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
           {resolvedNotes.map((n) => {
             const isActive = activeStepIndex === n.stepIndex;
             return (
@@ -296,12 +339,24 @@ export function MelodicTrainerPage() {
       <MelodicControls
         root={root}
         scaleOrMode={scaleOrMode}
+        patternMode={patternMode}
         patternId={patternId}
+        customDegrees={customDegrees}
         subdivision={subdivision}
+        roundTrip={roundTrip}
         onRootChange={setRoot}
         onScaleOrModeChange={setScaleOrMode}
+        onPatternModeChange={setPatternMode}
         onPatternChange={setPatternId}
+        onAddCustomDegree={(deg) =>
+          setCustomDegrees((prev) => [...prev, deg])
+        }
+        onUndoCustomDegree={() =>
+          setCustomDegrees((prev) => prev.slice(0, -1))
+        }
+        onClearCustomDegrees={() => setCustomDegrees([])}
         onSubdivisionChange={setSubdivision}
+        onToggleRoundTrip={() => setRoundTrip((prev) => !prev)}
       />
     </div>
   );

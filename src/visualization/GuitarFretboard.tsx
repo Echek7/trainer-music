@@ -1,16 +1,17 @@
 import { useMemo } from 'react';
 import {
-  getFretboardBoxRange,
   getFretboardPositions,
+  getGuitarPositions,
 } from '../data/scalesAndModes';
 import type { NoteName } from '../types';
 
-export type FretboardBoxOption = 'all' | 1 | 2 | 3 | 4 | 5;
+export type GuitarPositionOption = 'all' | number;
 
 interface GuitarFretboardProps {
   root: NoteName;
   intervals: number[];
-  box: FretboardBoxOption;
+  scaleId?: string;
+  position: GuitarPositionOption;
   /** Currently sounding MIDI note (or null when stopped). */
   activeMidi: number | null;
 }
@@ -20,21 +21,30 @@ const INLAY_FRETS = new Set([3, 5, 7, 9, 12, 15]);
 
 /**
  * Guitar-first dark-mode SVG fretboard renderer.
- * Displays standard-tuned strings, fret markers, scale/root positions,
- * and real-time active note highlighting.
+ * Supports 7-position (7-note scales/modes) and 5-position (pentatonic/blues) neck views
+ * without CAGED labels, plus real-time active note and root highlighting.
  */
 export function GuitarFretboard({
   root,
   intervals,
-  box,
+  scaleId,
+  position,
   activeMidi,
 }: GuitarFretboardProps) {
+  const positionRanges = useMemo(
+    () => getGuitarPositions(root, intervals, scaleId),
+    [root, intervals, scaleId],
+  );
+
   const { minFret, maxFret } = useMemo(() => {
-    if (box === 'all') {
+    if (position === 'all') {
       return { minFret: 0, maxFret: 15 };
     }
-    return getFretboardBoxRange(root, box);
-  }, [root, box]);
+    const found = positionRanges.find((r) => r.position === position);
+    return found
+      ? { minFret: found.minFret, maxFret: found.maxFret }
+      : { minFret: 0, maxFret: 15 };
+  }, [position, positionRanges]);
 
   const positions = useMemo(
     () => getFretboardPositions(root, intervals, minFret, maxFret),
@@ -53,7 +63,7 @@ export function GuitarFretboard({
   const rightPad = 20;
   const topPad = 24;
   const bottomPad = 30;
-  const fretWidth = box === 'all' ? 48 : 74;
+  const fretWidth = position === 'all' ? 48 : 74;
   const stringSpacing = 28;
   const width = leftPad + fretCount * fretWidth + rightPad;
   const height = topPad + 5 * stringSpacing + bottomPad;

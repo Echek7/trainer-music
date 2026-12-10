@@ -1,6 +1,7 @@
 import type { NoteName, Pattern } from '../types';
 import {
   NOTE_TO_SEMITONE,
+  getGuitarRootStartMidi,
   midiToFrequencyHz,
   semitoneToNoteName,
 } from './scalesAndModes';
@@ -91,7 +92,7 @@ export const MELODIC_PATTERNS: Pattern[] = [
     degreeSequence: [1, 2],
     intervalJump: '2nds',
     direction: 'ascending',
-    description: 'Diatonic 2nds ascending across one octave.',
+    description: 'Diatonic 2nds across 2 octaves and back.',
   },
   {
     id: 'int-3rds-asc',
@@ -99,7 +100,7 @@ export const MELODIC_PATTERNS: Pattern[] = [
     degreeSequence: [1, 3],
     intervalJump: '3rds',
     direction: 'ascending',
-    description: 'Diatonic 3rds ascending (1-3, 2-4, 3-5...).',
+    description: 'Diatonic 3rds (1-3, 2-4, 3-5...) across 2 octaves and back.',
   },
   {
     id: 'int-3rds-alt',
@@ -123,7 +124,7 @@ export const MELODIC_PATTERNS: Pattern[] = [
     degreeSequence: [1, 5],
     intervalJump: '5ths',
     direction: 'ascending',
-    description: 'Open fifth intervals across the scale.',
+    description: 'Open fifth intervals across 2 octaves.',
   },
   {
     id: 'int-6ths-asc',
@@ -151,62 +152,94 @@ export interface ResolvedMelodicNote {
   isRoot: boolean;
 }
 
+export interface ResolvePatternOptions {
+  /** Number of octaves to traverse (defaults to 2). */
+  octaves?: number;
+  /** When true, traverses ascending low-to-high and back down (round-trip). */
+  roundTrip?: boolean;
+  /** Optional explicit starting MIDI for the root; defaults to guitar-friendly 2-octave root. */
+  startRootMidi?: number;
+}
+
 const FLAT_ROOTS = new Set<NoteName>(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb']);
 
 /**
  * Resolves a Pattern onto any root + scale/mode interval array.
- * Walks each degree step from 0..scaleLength across one octave,
- * returning ordered playable notes with MIDI, frequency (Hz), and labels.
+ * Supports 2-octave range and round-trip (ascending then descending) traversal.
  */
 export function resolvePatternToNotes(
   pattern: Pattern,
   root: NoteName,
   intervals: number[],
-  baseOctaveMidi = 60,
+  options: ResolvePatternOptions = {},
 ): ResolvedMelodicNote[] {
   if (intervals.length === 0 || pattern.degreeSequence.length === 0) {
     return [];
   }
 
+  const {
+    octaves = 2,
+    roundTrip = true,
+    startRootMidi = getGuitarRootStartMidi(root),
+  } = options;
+
   const rootSemitone = NOTE_TO_SEMITONE[root];
-  const rootMidi = baseOctaveMidi + rootSemitone;
   const preferFlats = FLAT_ROOTS.has(root);
   const scaleLen = intervals.length;
+  const totalSteps = scaleLen * octaves;
 
   const getMidiForDegree = (zeroBasedDegree: number): number => {
     const octaveShift = Math.floor(zeroBasedDegree / scaleLen);
     const wrappedIdx = ((zeroBasedDegree % scaleLen) + scaleLen) % scaleLen;
-    return rootMidi + octaveShift * 12 + intervals[wrappedIdx];
+    return startRootMidi + octaveShift * 12 + intervals[wrappedIdx];
   };
 
   const results: ResolvedMelodicNote[] = [];
-  const totalCells = scaleLen;
+  const pushDegree = (zeroBasedDegree: number) => {
+    const midi = getMidiForDegree(zeroBasedDegree);
+    const semitone = midi % 12;
+    const normalizedDegree =
+      (((zeroBasedDegree % scaleLen) + scaleLen) % scaleLen) + 1;
+
+    results.push({
+      stepIndex: results.length,
+      midi,
+      frequencyHz: midiToFrequencyHz(midi),
+      note: semitoneToNoteName(semitone, preferFlats),
+      scaleDegree: normalizedDegree,
+      isRoot: semitone === rootSemitone,
+    });
+  };
+
   const direction = pattern.direction ?? 'ascending';
+  const ascAnchors: number[] = [];
+  for (let i = 0; i < totalSteps; i++) {
+    ascAnchors.push(i);
+  }
 
-  for (let cell = 0; cell < totalCells; cell++) {
-    const cellAnchor =
-      direction === 'descending' ? totalCells - 1 - cell : cell;
-
-    const seq =
-      direction === 'alternating' && cell % 2 === 1
+  // Ascending pass (low E to high e)
+  ascAnchors.forEach((anchor, cellIdx) => {
+    const baseSeq =
+      direction === 'alternating' && cellIdx % 2 === 1
         ? [...pattern.degreeSequence].reverse()
         : pattern.degreeSequence;
 
-    for (const relDegree of seq) {
-      const zeroBasedDegree = cellAnchor + (relDegree - 1);
-      const midi = getMidiForDegree(zeroBasedDegree);
-      const semitone = midi % 12;
-      const normalizedDegree =
-        (((zeroBasedDegree % scaleLen) + scaleLen) % scaleLen) + 1;
+    for (const relDegree of baseSeq) {
+      pushDegree(anchor + (relDegree - 1));
+    }
+  });
 
-      results.push({
-        stepIndex: results.length,
-        midi,
-        frequencyHz: midiToFrequencyHz(midi),
-        note: semitoneToNoteName(semitone, preferFlats),
-        scaleDegree: normalizedDegree,
-        isRoot: semitone === rootSemitone,
-      });
+  // Descending return pass (high e back down to low E)
+  if (roundTrip) {
+    for (let cellIdx = totalSteps - 1; cellIdx >= 0; cellIdx--) {
+      const seq =
+        direction === 'descending'
+          ? pattern.degreeSequence
+          : [...pattern.degreeSequence].reverse();
+
+      for (const relDegree of seq) {
+        pushDegree(cellIdx + (relDegree - 1));
+      }
     }
   }
 
