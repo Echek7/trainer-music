@@ -3,7 +3,7 @@ import type { CustomPatternMode } from '../data/melodicPatterns';
 import { MELODIC_PATTERNS } from '../data/melodicPatterns';
 import {
   MODES,
-  ROOT_NOTES,
+  ROOT_OPTIONS,
   SCALES,
   SCALE_CHARACTERISTICS,
   getScaleNotes,
@@ -86,7 +86,7 @@ export function MelodicControls({
       : undefined;
 
   const intervals = activeScale?.intervals ?? activeMode?.intervals ?? [];
-  const degreeLabels = activeScale?.degreeLabels;
+  const degreeLabels = activeScale?.degreeLabels ?? activeMode?.degreeLabels;
   const resolvedNotes = getScaleNotes(root, intervals, degreeLabels);
   const steps = getSemitoneSteps(intervals);
   const characteristic =
@@ -120,20 +120,26 @@ export function MelodicControls({
           Root Note
         </span>
         <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
-          {ROOT_NOTES.map((note) => (
-            <button
-              key={note}
-              type="button"
-              onClick={() => onRootChange(note)}
-              className={`min-h-[44px] rounded-xl border text-sm font-mono font-bold transition ${
-                root === note
-                  ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                  : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              {note}
-            </button>
-          ))}
+          {ROOT_OPTIONS.map((opt) => {
+            const isSelected =
+              root === opt.defaultNote ||
+              root === opt.sharpNote ||
+              root === opt.flatNote;
+            return (
+              <button
+                key={opt.pitchClass}
+                type="button"
+                onClick={() => onRootChange(opt.defaultNote)}
+                className={`min-h-[44px] rounded-xl border text-xs sm:text-sm font-mono font-bold transition ${
+                  isSelected
+                    ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
+                    : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

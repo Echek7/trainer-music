@@ -19,8 +19,10 @@ import {
   type CustomPatternMode,
 } from '../data/melodicPatterns';
 import {
+  GUITAR_STANDARD_TUNING_MIDI,
   MODES,
   SCALES,
+  getFretboardPositions,
   getGuitarPositionNotes,
   getGuitarPositions,
 } from '../data/scalesAndModes';
@@ -32,6 +34,19 @@ import {
 } from '../visualization';
 
 type InstrumentView = 'guitar' | 'piano';
+
+interface TabColumn {
+  stepIndex: number;
+  note: NoteName;
+  midi: number;
+  isRoot: boolean;
+  stepUnits: number;
+  /** 0 = 1st string (high E) .. 5 = 6th string (low E) for classic TAB top-to-bottom layout */
+  tabRow: number | null;
+  fret: number | null;
+}
+
+const TAB_STRING_LABELS = ['e', 'B', 'G', 'D', 'A', 'E'] as const;
 
 /**
  * Main Phase 2 Melodic & Scale Trainer view.
@@ -65,6 +80,7 @@ export function MelodicTrainerPage() {
 
   const schedulerRef = useRef<LookaheadScheduler | null>(null);
   const tapTempoRef = useRef(createTapTempo());
+  const tabScrollRef = useRef<HTMLDivElement | null>(null);
 
   const activeScaleId =
     scaleOrMode.kind === 'scale' ? scaleOrMode.id : undefined;
@@ -155,6 +171,65 @@ export function MelodicTrainerPage() {
     roundTrip,
     subdivision,
   ]);
+
+  // Build SVG tablature / piano roll columns
+  const tabColumns: TabColumn[] = useMemo(() => {
+    const candidatePositions =
+      effectiveGuitarPosition !== 'all'
+        ? getGuitarPositionNotes(
+            root,
+            activeIntervals,
+            effectiveGuitarPosition,
+            activeScaleId,
+          )
+        : getFretboardPositions(root, activeIntervals, 0, 15, activeScaleId);
+
+    const midiToFretMap = new Map<number, { stringIndex: number; fret: number }>();
+    for (const pos of candidatePositions) {
+      if (!midiToFretMap.has(pos.midi)) {
+        midiToFretMap.set(pos.midi, {
+          stringIndex: pos.stringIndex,
+          fret: pos.fret,
+        });
+      }
+    }
+
+    return resolvedNotes.map((n) => {
+      let match = midiToFretMap.get(n.midi);
+      if (!match) {
+        for (let s = 0; s < GUITAR_STANDARD_TUNING_MIDI.length; s++) {
+          const fret = n.midi - GUITAR_STANDARD_TUNING_MIDI[s];
+          if (fret >= 0 && fret <= 20) {
+            match = { stringIndex: s, fret };
+            break;
+          }
+        }
+      }
+      return {
+        stepIndex: n.stepIndex,
+        note: n.note,
+        midi: n.midi,
+        isRoot: n.isRoot,
+        stepUnits: n.stepUnits,
+        tabRow: match ? 5 - match.stringIndex : null,
+        fret: match ? match.fret : null,
+      };
+    });
+  }, [resolvedNotes, root, activeIntervals, activeScaleId, effectiveGuitarPosition]);
+
+  // Autoscroll horizontally to keep the active step centered
+  useEffect(() => {
+    if (activeStepIndex === null || !tabScrollRef.current) return;
+    const colWidth = 54;
+    const targetScrollLeft = Math.max(
+      0,
+      activeStepIndex * colWidth - tabScrollRef.current.clientWidth / 2 + colWidth / 2,
+    );
+    tabScrollRef.current.scrollTo({
+      left: targetScrollLeft,
+      behavior: 'smooth',
+    });
+  }, [activeStepIndex]);
 
   const melodicSequence: MelodicNoteEvent[] = useMemo(
     () =>
@@ -266,6 +341,25 @@ export function MelodicTrainerPage() {
     schedulerRef.current?.setLoop(next);
   };
 
+  const tabColWidth = 54;
+  const tabLeftPad = 36;
+  const tabSvgWidth = Math.max(480, tabLeftPad + tabColumns.length * tabColWidth + 24);
+  const tabSvgHeight = 168;
+  const stringTopY = 24;
+  const stringGap = 20;
+
+  // Piano roll vertical range bounds
+  const pianoRollHeight = 156;
+  const minMidi = useMemo(() => {
+    if (tabColumns.length === 0) return 48;
+    return Math.min(...tabColumns.map((c) => c.midi)) - 2;
+  }, [tabColumns]);
+  const maxMidi = useMemo(() => {
+    if (tabColumns.length === 0) return 72;
+    return Math.max(...tabColumns.map((c) => c.midi)) + 2;
+  }, [tabColumns]);
+  const midiSpan = Math.max(12, maxMidi - minMidi);
+
   return (
     <div className="space-y-5">
       {/* Instrument Switch & Scale-Aware Position Selector */}
@@ -357,37 +451,270 @@ export function MelodicTrainerPage() {
         />
       )}
 
-      {/* Live 2-Octave Pattern Note Sequence Strip */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3 sm:p-4">
+      {/* Dynamic SVG Tablature (Guitar) or Piano Roll (Piano) with Autoscroll */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3 sm:p-4">
         <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-wider text-slate-400">
           <span>
-            Active Sequence (2 Octaves{roundTrip ? ' · Round-Trip' : ''})
+            {instrument === 'guitar'
+              ? `Dynamic Tablature (${roundTrip ? 'Round-Trip' : 'One-Way'} · ${subdivision})`
+              : `Piano Roll (${roundTrip ? 'Round-Trip' : 'One-Way'} · ${subdivision})`}
           </span>
-          <span>{resolvedNotes.length} notes</span>
+          <span>{tabColumns.length} steps</span>
         </div>
-        <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-          {resolvedNotes.map((n) => {
-            const isActive = activeStepIndex === n.stepIndex;
-            return (
-              <span
-                key={n.stepIndex}
-                className={`inline-flex items-center justify-center min-w-[34px] rounded-lg px-2 py-1 text-xs font-mono font-bold transition ${
-                  isActive
-                    ? 'bg-emerald-400 text-slate-950 scale-110 shadow-md shadow-emerald-500/30'
-                    : n.isRoot
-                      ? 'border border-sky-500/50 bg-sky-500/15 text-sky-300'
-                      : 'border border-slate-800 bg-slate-950/70 text-slate-300'
-                }`}
-              >
-                {n.note}
-                {n.stepUnits > 1 && (
-                  <span className="ml-1 text-[10px] opacity-75">
-                    ×{n.stepUnits}
-                  </span>
-                )}
-              </span>
-            );
-          })}
+
+        <div
+          ref={tabScrollRef}
+          className="overflow-x-auto rounded-xl border border-slate-800/90 bg-slate-950/80"
+        >
+          {instrument === 'guitar' ? (
+            <svg
+              width={tabSvgWidth}
+              height={tabSvgHeight}
+              viewBox={`0 0 ${tabSvgWidth} ${tabSvgHeight}`}
+              className="block select-none font-mono"
+              role="img"
+              aria-label="Synchronized SVG guitar tablature"
+            >
+              {/* 6 String Lines & Labels */}
+              {TAB_STRING_LABELS.map((label, rowIdx) => {
+                const y = stringTopY + rowIdx * stringGap;
+                return (
+                  <g key={label}>
+                    <text
+                      x={12}
+                      y={y + 4}
+                      fill="#94a3b8"
+                      fontSize="11"
+                      fontWeight="700"
+                    >
+                      {label}
+                    </text>
+                    <line
+                      x1={28}
+                      y1={y}
+                      x2={tabSvgWidth - 12}
+                      y2={y}
+                      stroke="#334155"
+                      strokeWidth="1.2"
+                    />
+                  </g>
+                );
+              })}
+
+              {/* Note Columns & Fret Numbers */}
+              {tabColumns.map((col, idx) => {
+                const cx = tabLeftPad + idx * tabColWidth + tabColWidth / 2;
+                const isActive = activeStepIndex === col.stepIndex;
+                const noteY =
+                  col.tabRow !== null
+                    ? stringTopY + col.tabRow * stringGap
+                    : stringTopY + 2.5 * stringGap;
+
+                return (
+                  <g key={col.stepIndex}>
+                    {isActive && (
+                      <rect
+                        x={cx - 18}
+                        y={8}
+                        width={36}
+                        height={124}
+                        rx={8}
+                        fill="rgba(16, 185, 129, 0.12)"
+                        stroke="#10b981"
+                        strokeWidth="1"
+                      />
+                    )}
+
+                    {col.fret !== null && (
+                      <>
+                        <rect
+                          x={cx - 12}
+                          y={noteY - 9}
+                          width={24}
+                          height={18}
+                          rx={5}
+                          fill={
+                            isActive
+                              ? '#34d399'
+                              : col.isRoot
+                                ? '#0f172a'
+                                : '#1e293b'
+                          }
+                          stroke={
+                            isActive
+                              ? '#10b981'
+                              : col.isRoot
+                                ? '#38bdf8'
+                                : '#475569'
+                          }
+                          strokeWidth="1.2"
+                        />
+                        <text
+                          x={cx}
+                          y={noteY + 4}
+                          textAnchor="middle"
+                          fontSize="11"
+                          fontWeight="700"
+                          fill={
+                            isActive
+                              ? '#020617'
+                              : col.isRoot
+                                ? '#7dd3fc'
+                                : '#f1f5f9'
+                          }
+                        >
+                          {col.fret}
+                        </text>
+                      </>
+                    )}
+
+                    {/* Note name & duration badge below staff */}
+                    <text
+                      x={cx}
+                      y={148}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight={isActive ? '700' : '500'}
+                      fill={
+                        isActive
+                          ? '#34d399'
+                          : col.isRoot
+                            ? '#38bdf8'
+                            : '#94a3b8'
+                      }
+                    >
+                      {col.note}
+                      {col.stepUnits > 1 ? `×${col.stepUnits}` : ''}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          ) : (
+            <svg
+              width={tabSvgWidth}
+              height={pianoRollHeight}
+              viewBox={`0 0 ${tabSvgWidth} ${pianoRollHeight}`}
+              className="block select-none font-mono"
+              role="img"
+              aria-label="Synchronized SVG piano roll"
+            >
+              {/* Horizontal reference guides */}
+              {[0.2, 0.5, 0.8].map((ratio) => {
+                const gy = 20 + ratio * (pianoRollHeight - 44);
+                return (
+                  <line
+                    key={ratio}
+                    x1={16}
+                    y1={gy}
+                    x2={tabSvgWidth - 12}
+                    y2={gy}
+                    stroke="#1e293b"
+                    strokeDasharray="3 3"
+                    strokeWidth="1"
+                  />
+                );
+              })}
+
+              {/* Connecting melodic contour line */}
+              {tabColumns.length > 1 && (
+                <polyline
+                  fill="none"
+                  stroke="#334155"
+                  strokeWidth="1.5"
+                  points={tabColumns
+                    .map((col, idx) => {
+                      const cx = tabLeftPad + idx * tabColWidth + tabColWidth / 2;
+                      const norm = (col.midi - minMidi) / midiSpan;
+                      const cy =
+                        pianoRollHeight - 28 - norm * (pianoRollHeight - 52);
+                      return `${cx},${cy}`;
+                    })
+                    .join(' ')}
+                />
+              )}
+
+              {/* Piano Roll Note Blocks */}
+              {tabColumns.map((col, idx) => {
+                const cx = tabLeftPad + idx * tabColWidth + tabColWidth / 2;
+                const isActive = activeStepIndex === col.stepIndex;
+                const norm = (col.midi - minMidi) / midiSpan;
+                const cy =
+                  pianoRollHeight - 28 - norm * (pianoRollHeight - 52);
+                const octave = Math.floor(col.midi / 12) - 1;
+                const barWidth = Math.max(26, Math.min(44, col.stepUnits * 24));
+
+                return (
+                  <g key={col.stepIndex}>
+                    {isActive && (
+                      <rect
+                        x={cx - barWidth / 2 - 4}
+                        y={10}
+                        width={barWidth + 8}
+                        height={pianoRollHeight - 24}
+                        rx={8}
+                        fill="rgba(16, 185, 129, 0.12)"
+                        stroke="#10b981"
+                        strokeWidth="1"
+                      />
+                    )}
+
+                    <rect
+                      x={cx - barWidth / 2}
+                      y={cy - 10}
+                      width={barWidth}
+                      height={20}
+                      rx={6}
+                      fill={
+                        isActive
+                          ? '#34d399'
+                          : col.isRoot
+                            ? '#0f172a'
+                            : '#1e293b'
+                      }
+                      stroke={
+                        isActive
+                          ? '#10b981'
+                          : col.isRoot
+                            ? '#38bdf8'
+                            : '#475569'
+                      }
+                      strokeWidth="1.3"
+                    />
+
+                    <text
+                      x={cx}
+                      y={cy + 4}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontWeight="700"
+                      fill={
+                        isActive
+                          ? '#020617'
+                          : col.isRoot
+                            ? '#7dd3fc'
+                            : '#f1f5f9'
+                      }
+                    >
+                      {col.note}
+                      {octave}
+                    </text>
+
+                    <text
+                      x={cx}
+                      y={pianoRollHeight - 6}
+                      textAnchor="middle"
+                      fontSize="9"
+                      fontWeight={isActive ? '700' : '500'}
+                      fill={isActive ? '#34d399' : '#94a3b8'}
+                    >
+                      {col.stepUnits > 1 ? `×${col.stepUnits}` : `${idx + 1}`}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          )}
         </div>
       </div>
 
