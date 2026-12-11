@@ -359,7 +359,45 @@ export function MelodicTrainerPage() {
     return Math.max(...tabColumns.map((c) => c.midi)) + 2;
   }, [tabColumns]);
   const midiSpan = Math.max(12, maxMidi - minMidi);
+// Rhythm grid calculation: measures, beats, and subdivision/figure labels
+  const rhythmGrid = useMemo(() => {
+    const beatsPerBarMap: Record<TimeSignature, number> = {
+      '2/4': 2,
+      '3/4': 3,
+      '4/4': 4,
+      '6/8': 2, // compound duple (2 dotted-quarter beats of 3 eighths each)
+    };
+    const stepsPerBeatMap: Record<MelodicSubdivision, number> = {
+      quarter: 1,
+      eighth: 2,
+      triplet: 3,
+      sixteenth: 4,
+    };
+    const figureLabelMap: Record<MelodicSubdivision, string> = {
+      quarter: 'Negra (1/4)',
+      eighth: 'Corchea (1/8)',
+      triplet: 'Tresillo (3)',
+      sixteenth: 'Semicorchea (1/16)',
+    };
 
+    const beatsPerBar = beatsPerBarMap[timeSignature] ?? 4;
+    const stepsPerBeat =
+      timeSignature === '6/8' && subdivision === 'eighth'
+        ? 3
+        : timeSignature === '6/8' && subdivision === 'sixteenth'
+          ? 6
+          : stepsPerBeatMap[subdivision] ?? 1;
+    const stepsPerBar = Math.max(1, beatsPerBar * stepsPerBeat);
+    const totalBars = Math.max(1, Math.ceil(tabColumns.length / stepsPerBar));
+
+    return {
+      beatsPerBar,
+      stepsPerBeat,
+      stepsPerBar,
+      totalBars,
+      figureLabel: figureLabelMap[subdivision] ?? subdivision,
+    };
+  }, [tabColumns.length, timeSignature, subdivision]);
   return (
     <div className="space-y-5">
       {/* Instrument Switch & Scale-Aware Position Selector */}
@@ -452,14 +490,17 @@ export function MelodicTrainerPage() {
       )}
 
       {/* Dynamic SVG Tablature (Guitar) or Piano Roll (Piano) with Autoscroll */}
+      {/* Dynamic SVG Tablature (Guitar) or Piano Roll (Piano) with Autoscroll */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3 sm:p-4">
-        <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-wider text-slate-400">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs uppercase tracking-wider text-slate-400">
           <span>
             {instrument === 'guitar'
-              ? `Dynamic Tablature (${roundTrip ? 'Round-Trip' : 'One-Way'} · ${subdivision})`
-              : `Piano Roll (${roundTrip ? 'Round-Trip' : 'One-Way'} · ${subdivision})`}
+              ? `Tablatura (${roundTrip ? 'Ida y vuelta' : 'Solo ida'} · ${rhythmGrid.figureLabel} · ${timeSignature})`
+              : `Piano Roll (${roundTrip ? 'Ida y vuelta' : 'Solo ida'} · ${rhythmGrid.figureLabel} · ${timeSignature})`}
           </span>
-          <span>{tabColumns.length} steps</span>
+          <span className="text-slate-300">
+            {rhythmGrid.totalBars} {rhythmGrid.totalBars === 1 ? 'compás' : 'compases'} · {tabColumns.length} pasos
+          </span>
         </div>
 
         <div
@@ -469,15 +510,89 @@ export function MelodicTrainerPage() {
           {instrument === 'guitar' ? (
             <svg
               width={tabSvgWidth}
-              height={tabSvgHeight}
-              viewBox={`0 0 ${tabSvgWidth} ${tabSvgHeight}`}
+              height={tabSvgHeight + 14}
+              viewBox={`0 0 ${tabSvgWidth} ${tabSvgHeight + 14}`}
               className="block select-none font-mono"
               role="img"
               aria-label="Synchronized SVG guitar tablature"
             >
+              {/* Alternating measure shading & measure/beat guides */}
+              {Array.from({ length: rhythmGrid.totalBars }).map((_, barIdx) => {
+                const barStartStep = barIdx * rhythmGrid.stepsPerBar;
+                const barX = tabLeftPad + barStartStep * tabColWidth;
+                const barWidth = rhythmGrid.stepsPerBar * tabColWidth;
+
+                return (
+                  <g key={`tab-bar-${barIdx}`}>
+                    {barIdx % 2 === 1 && (
+                      <rect
+                        x={barX}
+                        y={14}
+                        width={barWidth}
+                        height={stringGap * 5 + 20}
+                        fill="rgba(148, 163, 184, 0.035)"
+                      />
+                    )}
+
+                    {/* Measure number & strong barline */}
+                    <text
+                      x={barX + 4}
+                      y={11}
+                      fill="#cbd5e1"
+                      fontSize="10"
+                      fontWeight="700"
+                    >
+                      c.{barIdx + 1}
+                    </text>
+                    <line
+                      x1={barX}
+                      y1={14}
+                      x2={barX}
+                      y2={stringTopY + stringGap * 5 + 14}
+                      stroke="#64748b"
+                      strokeWidth="1.5"
+                    />
+
+                    {/* Beat markers inside the measure */}
+                    {Array.from({ length: rhythmGrid.beatsPerBar }).map(
+                      (__, beatIdx) => {
+                        const beatStep = barStartStep + beatIdx * rhythmGrid.stepsPerBeat;
+                        if (beatStep >= tabColumns.length) return null;
+                        const beatX = tabLeftPad + beatStep * tabColWidth;
+
+                        return (
+                          <g key={`tab-beat-${barIdx}-${beatIdx}`}>
+                            {beatIdx > 0 && (
+                              <line
+                                x1={beatX}
+                                y1={16}
+                                x2={beatX}
+                                y2={stringTopY + stringGap * 5 + 8}
+                                stroke="#334155"
+                                strokeDasharray="2 3"
+                                strokeWidth="1"
+                              />
+                            )}
+                            <text
+                              x={beatX + 4}
+                              y={stringTopY + stringGap * 5 + 18}
+                              fill="#94a3b8"
+                              fontSize="9"
+                              fontWeight="600"
+                            >
+                              t.{beatIdx + 1}
+                            </text>
+                          </g>
+                        );
+                      },
+                    )}
+                  </g>
+                );
+              })}
+
               {/* 6 String Lines & Labels */}
               {TAB_STRING_LABELS.map((label, rowIdx) => {
-                const y = stringTopY + rowIdx * stringGap;
+                const y = stringTopY + rowIdx * stringGap + 6;
                 return (
                   <g key={label}>
                     <text
@@ -507,17 +622,17 @@ export function MelodicTrainerPage() {
                 const isActive = activeStepIndex === col.stepIndex;
                 const noteY =
                   col.tabRow !== null
-                    ? stringTopY + col.tabRow * stringGap
-                    : stringTopY + 2.5 * stringGap;
+                    ? stringTopY + col.tabRow * stringGap + 6
+                    : stringTopY + 2.5 * stringGap + 6;
 
                 return (
                   <g key={col.stepIndex}>
                     {isActive && (
                       <rect
                         x={cx - 18}
-                        y={8}
+                        y={14}
                         width={36}
-                        height={124}
+                        height={126}
                         rx={8}
                         fill="rgba(16, 185, 129, 0.12)"
                         stroke="#10b981"
@@ -571,7 +686,7 @@ export function MelodicTrainerPage() {
                     {/* Note name & duration badge below staff */}
                     <text
                       x={cx}
-                      y={148}
+                      y={162}
                       textAnchor="middle"
                       fontSize="10"
                       fontWeight={isActive ? '700' : '500'}
@@ -593,15 +708,87 @@ export function MelodicTrainerPage() {
           ) : (
             <svg
               width={tabSvgWidth}
-              height={pianoRollHeight}
-              viewBox={`0 0 ${tabSvgWidth} ${pianoRollHeight}`}
+              height={pianoRollHeight + 14}
+              viewBox={`0 0 ${tabSvgWidth} ${pianoRollHeight + 14}`}
               className="block select-none font-mono"
               role="img"
               aria-label="Synchronized SVG piano roll"
             >
+              {/* Alternating measure shading & measure/beat guides */}
+              {Array.from({ length: rhythmGrid.totalBars }).map((_, barIdx) => {
+                const barStartStep = barIdx * rhythmGrid.stepsPerBar;
+                const barX = tabLeftPad + barStartStep * tabColWidth;
+                const barWidth = rhythmGrid.stepsPerBar * tabColWidth;
+
+                return (
+                  <g key={`pr-bar-${barIdx}`}>
+                    {barIdx % 2 === 1 && (
+                      <rect
+                        x={barX}
+                        y={14}
+                        width={barWidth}
+                        height={pianoRollHeight - 16}
+                        fill="rgba(148, 163, 184, 0.035)"
+                      />
+                    )}
+
+                    <text
+                      x={barX + 4}
+                      y={11}
+                      fill="#cbd5e1"
+                      fontSize="10"
+                      fontWeight="700"
+                    >
+                      c.{barIdx + 1}
+                    </text>
+                    <line
+                      x1={barX}
+                      y1={14}
+                      x2={barX}
+                      y2={pianoRollHeight - 2}
+                      stroke="#64748b"
+                      strokeWidth="1.5"
+                    />
+
+                    {Array.from({ length: rhythmGrid.beatsPerBar }).map(
+                      (__, beatIdx) => {
+                        const beatStep = barStartStep + beatIdx * rhythmGrid.stepsPerBeat;
+                        if (beatStep >= tabColumns.length) return null;
+                        const beatX = tabLeftPad + beatStep * tabColWidth;
+
+                        return (
+                          <g key={`pr-beat-${barIdx}-${beatIdx}`}>
+                            {beatIdx > 0 && (
+                              <line
+                                x1={beatX}
+                                y1={16}
+                                x2={beatX}
+                                y2={pianoRollHeight - 14}
+                                stroke="#334155"
+                                strokeDasharray="2 3"
+                                strokeWidth="1"
+                              />
+                            )}
+                            <text
+                              x={beatX + 4}
+                              y={pianoRollHeight - 4}
+                              fill="#94a3b8"
+                              fontSize="9"
+                              fontWeight="600"
+                            >
+                              t.{beatIdx + 1}
+                            </text>
+                          </g>
+                        );
+                      },
+                    )}
+                  </g>
+                );
+              })}
+
               {/* Horizontal reference guides */}
               {[0.2, 0.5, 0.8].map((ratio) => {
-                const gy = 20 + ratio * (pianoRollHeight - 44);
+                const gy = 26 + ratio * (pianoRollHeight - 48);
                 return (
                   <line
                     key={ratio}
@@ -627,7 +814,7 @@ export function MelodicTrainerPage() {
                       const cx = tabLeftPad + idx * tabColWidth + tabColWidth / 2;
                       const norm = (col.midi - minMidi) / midiSpan;
                       const cy =
-                        pianoRollHeight - 28 - norm * (pianoRollHeight - 52);
+                        pianoRollHeight - 20 - norm * (pianoRollHeight - 52);
                       return `${cx},${cy}`;
                     })
                     .join(' ')}
@@ -640,7 +827,7 @@ export function MelodicTrainerPage() {
                 const isActive = activeStepIndex === col.stepIndex;
                 const norm = (col.midi - minMidi) / midiSpan;
                 const cy =
-                  pianoRollHeight - 28 - norm * (pianoRollHeight - 52);
+                  pianoRollHeight - 20 - norm * (pianoRollHeight - 52);
                 const octave = Math.floor(col.midi / 12) - 1;
                 const barWidth = Math.max(26, Math.min(44, col.stepUnits * 24));
 
@@ -649,9 +836,9 @@ export function MelodicTrainerPage() {
                     {isActive && (
                       <rect
                         x={cx - barWidth / 2 - 4}
-                        y={10}
+                        y={16}
                         width={barWidth + 8}
-                        height={pianoRollHeight - 24}
+                        height={pianoRollHeight - 28}
                         rx={8}
                         fill="rgba(16, 185, 129, 0.12)"
                         stroke="#10b981"
@@ -699,17 +886,6 @@ export function MelodicTrainerPage() {
                       {col.note}
                       {octave}
                     </text>
-
-                    <text
-                      x={cx}
-                      y={pianoRollHeight - 6}
-                      textAnchor="middle"
-                      fontSize="9"
-                      fontWeight={isActive ? '700' : '500'}
-                      fill={isActive ? '#34d399' : '#94a3b8'}
-                    >
-                      {col.stepUnits > 1 ? `×${col.stepUnits}` : `${idx + 1}`}
-                    </text>
                   </g>
                 );
               })}
@@ -717,7 +893,6 @@ export function MelodicTrainerPage() {
           )}
         </div>
       </div>
-
       <TransportControls
         isPlaying={isPlaying}
         bpm={bpm}
