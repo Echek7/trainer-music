@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MetronomeTunerModal } from './components/MetronomeTunerModal';
 import { TreatiseSheet } from './components/TreatiseSheet';
 import { MelodicTrainerPage } from './pages/MelodicTrainerPage';
 import { RhythmTrainerPage } from './pages/RhythmTrainerPage';
@@ -7,6 +8,7 @@ type AppPhase = 'rhythm' | 'melodic' | 'theory';
 
 export function App() {
   const [phase, setPhase] = useState<AppPhase>('rhythm');
+  const [tunerOpen, setTunerOpen] = useState<boolean>(false);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 px-4 py-6 sm:py-8">
@@ -25,49 +27,64 @@ export function App() {
             </p>
           </div>
 
-          <nav
-            className="grid grid-cols-3 rounded-xl bg-slate-900 p-1 border border-slate-800 self-start sm:self-auto"
-            aria-label="Secciones de práctica"
-          >
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <nav
+              className="grid grid-cols-3 rounded-xl bg-slate-900 p-1 border border-slate-800"
+              aria-label="Secciones de práctica"
+            >
+              <button
+                type="button"
+                onClick={() => setPhase('rhythm')}
+                className={`min-h-[42px] rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                  phase === 'rhythm'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Ritmo
+              </button>
+              <button
+                type="button"
+                onClick={() => setPhase('melodic')}
+                className={`min-h-[42px] rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                  phase === 'melodic'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Melodía
+              </button>
+              <button
+                type="button"
+                onClick={() => setPhase('theory')}
+                className={`min-h-[42px] rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                  phase === 'theory'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Teoría
+              </button>
+            </nav>
+
             <button
               type="button"
-              onClick={() => setPhase('rhythm')}
-              className={`min-h-[42px] rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                phase === 'rhythm'
-                  ? 'bg-emerald-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
-              }`}
+              onClick={() => setTunerOpen(true)}
+              className="min-h-[44px] rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm font-semibold text-amber-300 transition hover:border-amber-400/60 hover:bg-slate-800"
             >
-              Ritmo
+              Metrónomo / Afinador
             </button>
-            <button
-              type="button"
-              onClick={() => setPhase('melodic')}
-              className={`min-h-[42px] rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                phase === 'melodic'
-                  ? 'bg-emerald-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              Melodía
-            </button>
-            <button
-              type="button"
-              onClick={() => setPhase('theory')}
-              className={`min-h-[42px] rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                phase === 'theory'
-                  ? 'bg-emerald-500 text-slate-950'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              Teoría
-            </button>
-          </nav>
+          </div>
         </header>
 
         {phase === 'rhythm' && <RhythmTrainerPage />}
         {phase === 'melodic' && <MelodicTrainerPage />}
         {phase === 'theory' && <TreatiseSheet />}
+
+        <MetronomeTunerModal
+          open={tunerOpen}
+          onClose={() => setTunerOpen(false)}
+        />
       </div>
     </div>
   );
