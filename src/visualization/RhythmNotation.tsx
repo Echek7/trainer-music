@@ -37,6 +37,22 @@ interface BeamGroup {
   secondaryBeams: BeamSegment[];
 }
 
+interface TupletBracket {
+  id: string;
+  label: string;
+  x1: number;
+  x2: number;
+  y: number;
+  memberIndices: number[];
+}
+
+interface TieArc {
+  fromIndex: number;
+  x1: number;
+  x2: number;
+  y: number;
+}
+
 const STAFF_Y = 74;
 const TIME_SIG_WIDTH = 54;
 const BAR_PAD_X = 24;
@@ -53,11 +69,6 @@ function isBeamableFigure(figure: RhythmFigure): boolean {
   );
 }
 
-/**
- * Computes beat-aligned beam groups for consecutive beamable notes.
- * - Simple meters (2/4, 3/4, 4/4): groups by 1.0 quarter-note beat (pairs of 8ths, fours of 16ths).
- * - Compound meter (6/8): groups by 1.5 quarter-note beats (triplets of 8ths, compound 16th groups).
- */
 function buildBeamGroups(positioned: PositionedEvent[]): {
   beamGroups: BeamGroup[];
   beamedEventIndices: Set<number>;
@@ -118,7 +129,6 @@ function buildBeamGroups(positioned: PositionedEvent[]): {
             y: SECONDARY_BEAM_Y,
           });
         } else {
-          // Single 16th in a mixed group (e.g. dotted 8th + 16th): short inward beamlet
           const pointRight = k === 0;
           const sx = stemXs[k];
           secondaryBeams.push({
@@ -141,11 +151,60 @@ function buildBeamGroups(positioned: PositionedEvent[]): {
   return { beamGroups, beamedEventIndices };
 }
 
-/**
- * Large-scale dark-mode SVG rhythm notation renderer.
- * Renders time signature, barlines, beat-grouped beamed notes, rests,
- * and independent real-time active highlighting per event.
- */
+function buildTupletBrackets(positioned: PositionedEvent[]): TupletBracket[] {
+  const groupsMap = new Map<string, PositionedEvent[]>();
+
+  positioned.forEach((item) => {
+    if (!item.event.tupletId) return;
+    const key = `${item.barIndex}:${item.event.tupletId}`;
+    const list = groupsMap.get(key) ?? [];
+    list.push(item);
+    groupsMap.set(key, list);
+  });
+
+  const brackets: TupletBracket[] = [];
+  groupsMap.forEach((members, key) => {
+    if (members.length < 2) return;
+    const first = members[0];
+    const last = members[members.length - 1];
+    const x1 = first.x - 6;
+    const x2 = last.x + 12;
+    const y = PRIMARY_BEAM_Y - 12;
+    brackets.push({
+      id: key,
+      label: first.event.tupletLabel ?? '3',
+      x1,
+      x2,
+      y,
+      memberIndices: members.map((m) => m.index),
+    });
+  });
+
+  return brackets;
+}
+
+function buildTieArcs(
+  positioned: PositionedEvent[],
+  totalWidth: number,
+): TieArc[] {
+  const arcs: TieArc[] = [];
+
+  positioned.forEach((item, idx) => {
+    if (!item.event.tiedToNext || item.event.isRest) return;
+    const next = positioned[idx + 1];
+    const x1 = item.x + 2;
+    const x2 = next ? next.x - 2 : Math.min(totalWidth - 16, item.x + item.width);
+    arcs.push({
+      fromIndex: item.index,
+      x1,
+      x2,
+      y: STAFF_Y + 12,
+    });
+  });
+
+  return arcs;
+}
+
 export function RhythmNotation({
   events,
   timeSignature,
@@ -156,56 +215,68 @@ export function RhythmNotation({
   const beamGroupSizeQuarters = timeSignature === '6/8' ? 1.5 : 1.0;
   const [topNum, bottomNum] = timeSignature.split('/');
 
-  const { positioned, barlines, beamGroups, beamedEventIndices, totalWidth } =
-    useMemo(() => {
-      const items: PositionedEvent[] = [];
-      const bars: number[] = [];
-      let cursorX = TIME_SIG_WIDTH + BAR_PAD_X;
-      let beatsInCurrentBar = 0;
-      let barIndex = 0;
+  const {
+    positioned,
+    barlines,
+    beamGroups,
+    beamedEventIndices,
+    tupletBrackets,
+    tieArcs,
+    totalWidth,
+  } = useMemo(() => {
+    const items: PositionedEvent[] = [];
+    const bars: number[] = [];
+    let cursorX = TIME_SIG_WIDTH + BAR_PAD_X;
+    let beatsInCurrentBar = 0;
+    let barIndex = 0;
 
-      events.forEach((event, index) => {
-        const width = Math.max(
-          MIN_EVENT_WIDTH,
-          event.durationBeats * BEAT_PIXEL_WIDTH,
-        );
-        const centerX = cursorX + width / 2;
-        const beatBucket = Math.floor(
-          (beatsInCurrentBar + 1e-6) / beamGroupSizeQuarters,
-        );
+    events.forEach((event, index) => {
+      const width = Math.max(
+        MIN_EVENT_WIDTH,
+        event.durationBeats * BEAT_PIXEL_WIDTH,
+      );
+      const centerX = cursorX + width / 2;
+      const beatBucket = Math.floor(
+        (beatsInCurrentBar + 1e-6) / beamGroupSizeQuarters,
+      );
 
-        items.push({
-          event,
-          index,
-          x: centerX,
-          width,
-          barIndex,
-          beatBucket,
-        });
-
-        cursorX += width;
-        beatsInCurrentBar += event.durationBeats;
-
-        if (Math.abs(beatsInCurrentBar - quartersPerBar) < 0.001) {
-          cursorX += BAR_PAD_X * 0.6;
-          bars.push(cursorX);
-          cursorX += BAR_PAD_X * 0.6;
-          beatsInCurrentBar = 0;
-          barIndex += 1;
-        }
+      items.push({
+        event,
+        index,
+        x: centerX,
+        width,
+        barIndex,
+        beatBucket,
       });
 
-      const beams = buildBeamGroups(items);
-      const minWidth = 360;
-      const finalWidth = Math.max(minWidth, cursorX + 24);
-      return {
-        positioned: items,
-        barlines: bars,
-        beamGroups: beams.beamGroups,
-        beamedEventIndices: beams.beamedEventIndices,
-        totalWidth: finalWidth,
-      };
-    }, [events, quartersPerBar, beamGroupSizeQuarters]);
+      cursorX += width;
+      beatsInCurrentBar += event.durationBeats;
+
+      if (Math.abs(beatsInCurrentBar - quartersPerBar) < 0.001) {
+        cursorX += BAR_PAD_X * 0.6;
+        bars.push(cursorX);
+        cursorX += BAR_PAD_X * 0.6;
+        beatsInCurrentBar = 0;
+        barIndex += 1;
+      }
+    });
+
+    const beams = buildBeamGroups(items);
+    const minWidth = 360;
+    const finalWidth = Math.max(minWidth, cursorX + 24);
+    const tuplets = buildTupletBrackets(items);
+    const ties = buildTieArcs(items, finalWidth);
+
+    return {
+      positioned: items,
+      barlines: bars,
+      beamGroups: beams.beamGroups,
+      beamedEventIndices: beams.beamedEventIndices,
+      tupletBrackets: tuplets,
+      tieArcs: ties,
+      totalWidth: finalWidth,
+    };
+  }, [events, quartersPerBar, beamGroupSizeQuarters]);
 
   return (
     <div className="w-full rounded-2xl border border-slate-800 bg-slate-900/90 p-4 sm:p-6 shadow-inner">
@@ -229,7 +300,6 @@ export function RhythmNotation({
             role="img"
             aria-label={`Rhythm notation in ${timeSignature}`}
           >
-            {/* Single-line rhythmic staff */}
             <line
               x1={12}
               y1={STAFF_Y}
@@ -239,7 +309,6 @@ export function RhythmNotation({
               strokeWidth={2}
             />
 
-            {/* Time signature */}
             <g fill="#e2e8f0" textAnchor="middle" fontWeight="700">
               <text x={32} y={STAFF_Y - 10} fontSize={26}>
                 {topNum}
@@ -249,7 +318,6 @@ export function RhythmNotation({
               </text>
             </g>
 
-            {/* Opening barline */}
             <line
               x1={TIME_SIG_WIDTH + 6}
               y1={STAFF_Y - 26}
@@ -259,7 +327,6 @@ export function RhythmNotation({
               strokeWidth={2}
             />
 
-            {/* Measure barlines */}
             {barlines.map((bx, i) => {
               const isFinal = i === barlines.length - 1;
               return (
@@ -286,7 +353,34 @@ export function RhythmNotation({
               );
             })}
 
-            {/* Grouped horizontal beams */}
+            {tupletBrackets.map((tb) => {
+              const isActive =
+                activeEventIndex !== null &&
+                tb.memberIndices.includes(activeEventIndex);
+              const strokeColor = isActive ? '#a7f3d0' : '#cbd5e1';
+              const midX = (tb.x1 + tb.x2) / 2;
+
+              return (
+                <g key={tb.id} stroke={strokeColor} fill="none">
+                  <path
+                    d={`M ${tb.x1} ${tb.y + 5} L ${tb.x1} ${tb.y} L ${midX - 10} ${tb.y} M ${midX + 10} ${tb.y} L ${tb.x2} ${tb.y} L ${tb.x2} ${tb.y + 5}`}
+                    strokeWidth={1.8}
+                  />
+                  <text
+                    x={midX}
+                    y={tb.y + 4}
+                    textAnchor="middle"
+                    fill={strokeColor}
+                    stroke="none"
+                    fontSize={12}
+                    fontWeight="700"
+                  >
+                    {tb.label}
+                  </text>
+                </g>
+              );
+            })}
+
             {beamGroups.map((group, gIdx) => {
               const hasActiveMember =
                 activeEventIndex !== null &&
@@ -320,15 +414,30 @@ export function RhythmNotation({
               );
             })}
 
-            {/* Individual rhythmic events (independently highlightable) */}
+            {tieArcs.map((tie) => {
+              const isActive = activeEventIndex === tie.fromIndex;
+              const ctrlX = (tie.x1 + tie.x2) / 2;
+              const ctrlY = tie.y + 11;
+              return (
+                <path
+                  key={`tie-${tie.fromIndex}`}
+                  d={`M ${tie.x1} ${tie.y} Q ${ctrlX} ${ctrlY} ${tie.x2} ${tie.y}`}
+                  fill="none"
+                  stroke={isActive ? '#34d399' : '#e2e8f0'}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                />
+              );
+            })}
+
             {positioned.map(({ event, index, x, width }) => {
               const isActive = activeEventIndex === index;
               const pillWidth = Math.max(32, width - 8);
               const color = isActive
-                ? '#34d399' // emerald-400
+                ? '#34d399'
                 : event.isRest
-                  ? '#94a3b8' // slate-400
-                  : '#f8fafc'; // slate-50
+                  ? '#94a3b8'
+                  : '#f8fafc';
 
               return (
                 <g key={`ev-${index}`}>

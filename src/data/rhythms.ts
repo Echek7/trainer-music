@@ -84,6 +84,13 @@ export const RHYTHM_FIGURE_CATALOG: Record<RhythmFigure, RhythmFigureMeta> = {
     durationBeats: 2,
     isRest: true,
   },
+  dotted_half_rest: {
+    figure: 'dotted_half_rest',
+    label: 'Dotted Half Rest',
+    shortLabel: 'R1/2.',
+    durationBeats: 3,
+    isRest: true,
+  },
   quarter_rest: {
     figure: 'quarter_rest',
     label: 'Quarter Rest',
@@ -91,11 +98,25 @@ export const RHYTHM_FIGURE_CATALOG: Record<RhythmFigure, RhythmFigureMeta> = {
     durationBeats: 1,
     isRest: true,
   },
+  dotted_quarter_rest: {
+    figure: 'dotted_quarter_rest',
+    label: 'Dotted Quarter Rest',
+    shortLabel: 'R1/4.',
+    durationBeats: 1.5,
+    isRest: true,
+  },
   eighth_rest: {
     figure: 'eighth_rest',
     label: 'Eighth Rest',
     shortLabel: 'R1/8',
     durationBeats: 0.5,
+    isRest: true,
+  },
+  dotted_eighth_rest: {
+    figure: 'dotted_eighth_rest',
+    label: 'Dotted Eighth Rest',
+    shortLabel: 'R1/8.',
+    durationBeats: 0.75,
     isRest: true,
   },
   sixteenth_rest: {
@@ -132,8 +153,11 @@ type ShorthandCode =
   | 'S'
   | 'WR'
   | 'HR'
+  | 'DHR'
   | 'QR'
+  | 'DQR'
   | 'ER'
+  | 'DER'
   | 'SR';
 
 const CODE_TO_FIGURE: Record<ShorthandCode, RhythmFigure> = {
@@ -147,8 +171,11 @@ const CODE_TO_FIGURE: Record<ShorthandCode, RhythmFigure> = {
   S: 'sixteenth',
   WR: 'whole_rest',
   HR: 'half_rest',
+  DHR: 'dotted_half_rest',
   QR: 'quarter_rest',
+  DQR: 'dotted_quarter_rest',
   ER: 'eighth_rest',
+  DER: 'dotted_eighth_rest',
   SR: 'sixteenth_rest',
 };
 

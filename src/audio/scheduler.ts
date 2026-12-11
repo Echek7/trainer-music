@@ -302,7 +302,7 @@ export class LookaheadScheduler {
       this.advanceBeat(beatDurationSeconds);
     }
 
-    // 2. Schedule Phase 1 rhythm pattern events
+    // 2. Schedule Phase 1 rhythm pattern events (with tie prolongation support)
     const events = this.pattern?.events;
     if (events && events.length > 0) {
       while (!this.patternDoneScheduling && this.nextPatternEventTime < horizon) {
@@ -311,8 +311,26 @@ export class LookaheadScheduler {
         const eventDurationSec =
           event.durationBeats * this.getQuarterDurationSeconds();
 
-        if (!event.isRest) {
-          const toneDuration = Math.max(0.035, eventDurationSec * 0.85);
+        const prevEvent = idx > 0 ? events[idx - 1] : undefined;
+        const isTiedContinuation = Boolean(
+          prevEvent?.tiedToNext && !prevEvent.isRest,
+        );
+
+        if (!event.isRest && !isTiedContinuation) {
+          let totalTiedBeats = event.durationBeats;
+          let lookIdx = idx;
+          while (
+            lookIdx < events.length - 1 &&
+            events[lookIdx].tiedToNext &&
+            !events[lookIdx + 1].isRest
+          ) {
+            lookIdx += 1;
+            totalTiedBeats += events[lookIdx].durationBeats;
+          }
+
+          const totalDurationSec =
+            totalTiedBeats * this.getQuarterDurationSeconds();
+          const toneDuration = Math.max(0.035, totalDurationSec * 0.9);
           const freq = event.accent
             ? this.rhythmFrequencyHz * 1.12246
             : this.rhythmFrequencyHz;
@@ -365,13 +383,11 @@ export class LookaheadScheduler {
             : (stepUnits * quarterSec) / stepsPerBeat;
 
         if (!note.isRest && note.frequencyHz > 0) {
-          // Sustained hold (92%) for tied/held notes; crisp non-overlapping articulation (70%) for 1-step subdivisions
           const gate = stepUnits > 1 ? 0.92 : 0.7;
           const toneDuration = Math.min(
             Math.max(0.025, noteDurationSec - 0.008),
             Math.max(0.032, noteDurationSec * gate),
           );
-          // Clear +6 dB beat-downbeat accent (k=0) so Triplet (3/beat) and Sixteenth (4/beat) feel is unmistakable
           const isBeatDownbeat = this.melodicSubStepInBeat === 0;
           const gain = isBeatDownbeat ? 0.34 : note.accent ? 0.2 : 0.17;
           playSynthTone(
@@ -404,7 +420,6 @@ export class LookaheadScheduler {
           const computedNext =
             this.melodicBeatStartTime +
             (this.melodicSubStepInBeat * quarterSec) / stepsPerBeat;
-          // Prevent backward time jumps if BPM is changed live mid-beat
           this.nextMelodicEventTime = Math.max(
             prevMelodicTime + 0.01,
             computedNext,

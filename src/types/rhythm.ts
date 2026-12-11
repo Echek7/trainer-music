@@ -13,8 +13,11 @@ export type RhythmFigure =
   | 'sixteenth'
   | 'whole_rest'
   | 'half_rest'
+  | 'dotted_half_rest'
   | 'quarter_rest'
+  | 'dotted_quarter_rest'
   | 'eighth_rest'
+  | 'dotted_eighth_rest'
   | 'sixteenth_rest';
 
 /** A single rhythmic event (note or rest) within a measure or pattern. */
@@ -27,8 +30,12 @@ export interface RhythmEvent {
   isRest: boolean;
   /** Optional accent flag for dynamic emphasis. */
   accent?: boolean;
-  /** Optional tie to the next event. */
+  /** Optional tie to the next event (same pitch continuation). */
   tiedToNext?: boolean;
+  /** Optional group identifier for tuplets (e.g., eighth triplet or quarter triplet). */
+  tupletId?: string;
+  /** Optional tuplet label displayed on the bracket (defaults to '3' when tupletId is set). */
+  tupletLabel?: string;
 }
 
 /** A complete rhythm pattern used in Phase 1 exercises and playback. */

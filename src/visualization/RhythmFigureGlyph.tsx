@@ -17,10 +17,6 @@ export const STEM_OFFSET_X = 7.2;
 /** Y offset from staff line to top of stem in SVG units. */
 export const STEM_HEIGHT = 36;
 
-/**
- * Renders an individual musical note or rest glyph at (x, y) in SVG space.
- * Supports whole, half, quarter, eighth, sixteenth, dotted variants, and rests.
- */
 export function RhythmFigureGlyph({
   figure,
   x = 0,
@@ -32,7 +28,10 @@ export function RhythmFigureGlyph({
   const isDotted =
     figure === 'dotted_half' ||
     figure === 'dotted_quarter' ||
-    figure === 'dotted_eighth';
+    figure === 'dotted_eighth' ||
+    figure === 'dotted_half_rest' ||
+    figure === 'dotted_quarter_rest' ||
+    figure === 'dotted_eighth_rest';
 
   const isHollowHead =
     figure === 'whole' || figure === 'half' || figure === 'dotted_half';
@@ -41,8 +40,11 @@ export function RhythmFigureGlyph({
     figure !== 'whole' &&
     figure !== 'whole_rest' &&
     figure !== 'half_rest' &&
+    figure !== 'dotted_half_rest' &&
     figure !== 'quarter_rest' &&
+    figure !== 'dotted_quarter_rest' &&
     figure !== 'eighth_rest' &&
+    figure !== 'dotted_eighth_rest' &&
     figure !== 'sixteenth_rest';
 
   const flagCount = suppressFlags
@@ -53,7 +55,6 @@ export function RhythmFigureGlyph({
         ? 2
         : 0;
 
-  // Rest glyphs
   if (figure === 'whole_rest') {
     return (
       <g transform={`translate(${x}, ${y})`} fill={color}>
@@ -62,30 +63,36 @@ export function RhythmFigureGlyph({
     );
   }
 
-  if (figure === 'half_rest') {
+  if (figure === 'half_rest' || figure === 'dotted_half_rest') {
     return (
       <g transform={`translate(${x}, ${y})`} fill={color}>
         <rect x={-9} y={-2} width={18} height={6} rx={1} />
+        {figure === 'dotted_half_rest' && (
+          <circle cx={14.5} cy={1} r={2.6} fill={color} />
+        )}
       </g>
     );
   }
 
-  if (figure === 'quarter_rest') {
+  if (figure === 'quarter_rest' || figure === 'dotted_quarter_rest') {
     return (
-      <g
-        transform={`translate(${x}, ${y})`}
-        stroke={color}
-        strokeWidth={2.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      >
-        <path d="M -3 -16 L 4 -7 L -4 1 L 4 9 C -1 12 -4 16 1 20" />
+      <g transform={`translate(${x}, ${y})`}>
+        <path
+          d="M -3 -16 L 4 -7 L -4 1 L 4 9 C -1 12 -4 16 1 20"
+          stroke={color}
+          strokeWidth={2.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+        {figure === 'dotted_quarter_rest' && (
+          <circle cx={12.5} cy={1} r={2.6} fill={color} />
+        )}
       </g>
     );
   }
 
-  if (figure === 'eighth_rest') {
+  if (figure === 'eighth_rest' || figure === 'dotted_eighth_rest') {
     return (
       <g transform={`translate(${x}, ${y})`} fill={color} stroke={color}>
         <circle cx={-3} cy={-8} r={3.2} stroke="none" />
@@ -95,6 +102,9 @@ export function RhythmFigureGlyph({
           strokeWidth={2.4}
           strokeLinecap="round"
         />
+        {figure === 'dotted_eighth_rest' && (
+          <circle cx={12.5} cy={-4} r={2.6} stroke="none" fill={color} />
+        )}
       </g>
     );
   }
@@ -114,7 +124,6 @@ export function RhythmFigureGlyph({
     );
   }
 
-  // Note glyphs
   return (
     <g transform={`translate(${x}, ${y})`}>
       {accent && (
@@ -128,7 +137,6 @@ export function RhythmFigureGlyph({
         />
       )}
 
-      {/* Notehead */}
       <ellipse
         cx={0}
         cy={0}
@@ -140,7 +148,6 @@ export function RhythmFigureGlyph({
         strokeWidth={isHollowHead ? 2.6 : 1.5}
       />
 
-      {/* Stem */}
       {hasStem && (
         <line
           x1={STEM_OFFSET_X}
@@ -153,7 +160,6 @@ export function RhythmFigureGlyph({
         />
       )}
 
-      {/* Flags (omitted when beamed) */}
       {flagCount >= 1 && (
         <path
           d={`M ${STEM_OFFSET_X} -${STEM_HEIGHT} C 17 -30, 19 -20, 13 -13`}
@@ -173,7 +179,6 @@ export function RhythmFigureGlyph({
         />
       )}
 
-      {/* Augmentation dot */}
       {isDotted && <circle cx={14.5} cy={1} r={2.6} fill={color} />}
     </g>
   );
@@ -184,17 +189,12 @@ interface RhythmFigureIconProps {
   className?: string;
 }
 
-/** Standalone compact icon wrapper for palette buttons. */
 export function RhythmFigureIcon({
   figure,
   className = 'w-8 h-10',
 }: RhythmFigureIconProps) {
   return (
-    <svg
-      viewBox="-22 0 48 76"
-      className={className}
-      aria-hidden="true"
-    >
+    <svg viewBox="-22 0 54 76" className={className} aria-hidden="true">
       <RhythmFigureGlyph figure={figure} x={0} y={48} color="currentColor" />
     </svg>
   );
