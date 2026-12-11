@@ -101,6 +101,20 @@ export function MelodicControls({
 
   const encodedSelection = `${scaleOrMode.kind}:${scaleOrMode.id}`;
 
+  const activeOption =
+    ROOT_OPTIONS.find(
+      (opt) =>
+        opt.defaultNote === root ||
+        opt.sharpNote === root ||
+        opt.flatNote === root,
+    ) ?? null;
+
+  const hasEnharmonicPair = Boolean(
+    activeOption?.sharpNote &&
+      activeOption?.flatNote &&
+      activeOption.sharpNote !== activeOption.flatNote,
+  );
+
   const handleScaleSelect = (value: string) => {
     const [kind, id] = value.split(':') as ['scale' | 'mode', string];
     onScaleOrModeChange({ kind, id });
@@ -116,15 +130,52 @@ export function MelodicControls({
     <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 sm:p-5 space-y-5">
       {/* 12 Root Notes */}
       <div className="space-y-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Root Note
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Root Note
+          </span>
+
+          {hasEnharmonicPair && activeOption && (
+            <div
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950/90 px-2 py-1 text-xs"
+              role="group"
+              aria-label="Enharmonic spelling"
+            >
+              <span className="text-[11px] text-slate-400">Enarmónico:</span>
+              <button
+                type="button"
+                onClick={() => onRootChange(activeOption.sharpNote!)}
+                className={`min-h-[32px] rounded-lg px-2.5 font-mono font-bold transition ${
+                  root === activeOption.sharpNote
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                {activeOption.sharpNote}
+              </button>
+              <button
+                type="button"
+                onClick={() => onRootChange(activeOption.flatNote!)}
+                className={`min-h-[32px] rounded-lg px-2.5 font-mono font-bold transition ${
+                  root === activeOption.flatNote
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                {activeOption.flatNote}
+              </button>
+            </div>
+          )}
+        </div>
+
         <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
           {ROOT_OPTIONS.map((opt) => {
             const isSelected =
               root === opt.defaultNote ||
               root === opt.sharpNote ||
               root === opt.flatNote;
+            const buttonLabel = isSelected ? root : opt.label;
+
             return (
               <button
                 key={opt.pitchClass}
@@ -136,7 +187,7 @@ export function MelodicControls({
                     : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'
                 }`}
               >
-                {opt.label}
+                {buttonLabel}
               </button>
             );
           })}
