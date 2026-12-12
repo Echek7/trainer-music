@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { MetronomeTunerModal } from './components/MetronomeTunerModal';
 import { TreatiseSheet } from './components/TreatiseSheet';
+import { HarmonicTrainerPage } from './pages/HarmonicTrainerPage';
 import { MelodicTrainerPage } from './pages/MelodicTrainerPage';
 import { RhythmTrainerPage } from './pages/RhythmTrainerPage';
 
-type AppPhase = 'rhythm' | 'melodic' | 'theory';
+type AppPhase = 'rhythm' | 'melodic' | 'harmony' | 'theory';
 
 export function App() {
   const [phase, setPhase] = useState<AppPhase>('rhythm');
@@ -23,13 +24,15 @@ export function App() {
                 ? 'Escucha, sigue el ritmo y practica con el metrónomo.'
                 : phase === 'melodic'
                   ? 'Practica escalas, modos e intervalos con guitarra y piano.'
-                  : 'Tratado sistemático de figuras, silencios, subdivisiones, compases y sistemas.'}
+                  : phase === 'harmony'
+                    ? 'Explora progresiones, acordes y sugerencias armónicas en guitarra y piano.'
+                    : 'Tratado sistemático de figuras, silencios, subdivisiones, compases y sistemas.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             <nav
-              className="grid grid-cols-3 rounded-xl bg-slate-900 p-1 border border-slate-800"
+              className="grid grid-cols-2 sm:grid-cols-4 rounded-xl bg-slate-900 p-1 border border-slate-800"
               aria-label="Secciones de práctica"
             >
               <button
@@ -56,6 +59,17 @@ export function App() {
               </button>
               <button
                 type="button"
+                onClick={() => setPhase('harmony')}
+                className={`min-h-[42px] rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                  phase === 'harmony'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Armonía
+              </button>
+              <button
+                type="button"
                 onClick={() => setPhase('theory')}
                 className={`min-h-[42px] rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
                   phase === 'theory'
@@ -79,6 +93,7 @@ export function App() {
 
         {phase === 'rhythm' && <RhythmTrainerPage />}
         {phase === 'melodic' && <MelodicTrainerPage />}
+        {phase === 'harmony' && <HarmonicTrainerPage />}
         {phase === 'theory' && <TreatiseSheet />}
 
         <MetronomeTunerModal
