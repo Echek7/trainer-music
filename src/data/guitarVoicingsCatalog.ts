@@ -53,243 +53,75 @@ export interface RenderedChordDiagram {
   maxFret: number;
 }
 
+const MIN_MAJ7_VOICINGS: VerifiedVoicing[] = [
+  {
+    id: 'minMaj7-drop3-6',
+    system: 'Drop 3',
+    roleLabel: 'Drop 3 · Raíz en 6ª',
+    anchorString: 0,
+    frets: [0, null, 1, 0, 0, null],
+    expectedDegrees: ['1', null, '7', 'b3', '5', null],
+  },
+  {
+    id: 'minMaj7-drop2-5',
+    system: 'Drop 2',
+    roleLabel: 'Drop 2 · Raíz en 5ª',
+    anchorString: 1,
+    frets: [null, 0, 2, 1, 1, null],
+    expectedDegrees: [null, '1', '5', '7', 'b3', null],
+  },
+  {
+    id: 'minMaj7-4th',
+    system: '4ª cuerda',
+    roleLabel: '4ª cuerda · Fundamental',
+    anchorString: 2,
+    frets: [null, null, 0, 2, 2, 1],
+    expectedDegrees: [null, null, '1', '5', '7', 'b3'],
+  },
+];
+
+const AUG_MAJ7_VOICINGS: VerifiedVoicing[] = [
+  {
+    id: 'augMaj7-drop3-6',
+    system: 'Drop 3',
+    roleLabel: 'Drop 3 · Raíz en 6ª',
+    anchorString: 0,
+    frets: [0, null, 1, 1, 1, null],
+    expectedDegrees: ['1', null, '7', '3', '#5', null],
+  },
+  {
+    id: 'augMaj7-drop2-5',
+    system: 'Drop 2',
+    roleLabel: 'Drop 2 · Raíz en 5ª',
+    anchorString: 1,
+    frets: [null, 0, 3, 1, 2, null],
+    expectedDegrees: [null, '1', '#5', '7', '3', null],
+  },
+];
+
 export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
-  maj7: [
-    {
-      id: 'maj7-drop3-a',
-      system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
-      anchorString: 0,
-      frets: [0, null, 1, 1, 0, null],
-      expectedDegrees: ['1', null, '7', '3', '5', null],
-    },
-    {
-      id: 'maj7-drop2-a',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
-      anchorString: 1,
-      frets: [null, 0, 2, 1, 2, null],
-      expectedDegrees: [null, '1', '5', '7', '3', null],
-    },
-    {
-      id: 'maj7-drop3-b',
-      system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 2',
-      anchorString: 1,
-      frets: [null, 0, null, 1, 2, 0],
-      expectedDegrees: [null, '1', null, '7', '3', '5'],
-    },
-    {
-      id: 'maj7-4th-a',
-      system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
-      anchorString: 2,
-      frets: [null, null, 0, 2, 2, 2],
-      expectedDegrees: [null, null, '1', '5', '7', '3'],
-    },
-    {
-      id: 'maj7-drop2-b',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 2',
-      anchorString: 1,
-      frets: [null, -1, 1, 0, 0, null],
-      expectedDegrees: [null, '3', '7', '5', '1', null],
-    },
-    {
-      id: 'maj7-drop2-c',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 3',
-      anchorString: 1,
-      frets: [null, 2, 2, 2, 0, null],
-      expectedDegrees: [null, '5', '1', '3', '7', null],
-    },
-  ],
-
-  min7: [
-    {
-      id: 'min7-drop3-a',
-      system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
-      anchorString: 0,
-      frets: [0, null, 0, 0, 0, null],
-      expectedDegrees: ['1', null, 'b7', 'b3', '5', null],
-    },
-    {
-      id: 'min7-drop2-a',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
-      anchorString: 1,
-      frets: [null, 0, 2, 0, 1, null],
-      expectedDegrees: [null, '1', '5', 'b7', 'b3', null],
-    },
-    {
-      id: 'min7-drop3-b',
-      system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 2',
-      anchorString: 1,
-      frets: [null, 0, null, 0, 1, 0],
-      expectedDegrees: [null, '1', null, 'b7', 'b3', '5'],
-    },
-    {
-      id: 'min7-4th-a',
-      system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
-      anchorString: 2,
-      frets: [null, null, 0, 2, 1, 1],
-      expectedDegrees: [null, null, '1', '5', 'b7', 'b3'],
-    },
-    {
-      id: 'min7-drop2-b',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 2',
-      anchorString: 1,
-      frets: [null, -2, 0, -1, 0, null],
-      expectedDegrees: [null, 'b3', 'b7', '5', '1', null],
-    },
-    {
-      id: 'min7-drop2-c',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 3',
-      anchorString: 1,
-      frets: [null, 2, 2, 1, 0, null],
-      expectedDegrees: [null, '5', '1', 'b3', 'b7', null],
-    },
-  ],
-
-  dom7: [
-    {
-      id: 'dom7-drop3-a',
-      system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
-      anchorString: 0,
-      frets: [0, null, 0, 1, 0, null],
-      expectedDegrees: ['1', null, 'b7', '3', '5', null],
-    },
-    {
-      id: 'dom7-drop2-a',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
-      anchorString: 1,
-      frets: [null, 0, 2, 0, 2, null],
-      expectedDegrees: [null, '1', '5', 'b7', '3', null],
-    },
-    {
-      id: 'dom7-drop3-b',
-      system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 2',
-      anchorString: 1,
-      frets: [null, 0, null, 0, 2, 0],
-      expectedDegrees: [null, '1', null, 'b7', '3', '5'],
-    },
-    {
-      id: 'dom7-4th-a',
-      system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
-      anchorString: 2,
-      frets: [null, null, 0, 2, 1, 2],
-      expectedDegrees: [null, null, '1', '5', 'b7', '3'],
-    },
-    {
-      id: 'dom7-drop2-b',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 2',
-      anchorString: 1,
-      frets: [null, -1, 0, 0, 0, null],
-      expectedDegrees: [null, '3', 'b7', '5', '1', null],
-    },
-    {
-      id: 'dom7-drop2-c',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 3',
-      anchorString: 1,
-      frets: [null, 2, 2, 1, 1, null],
-      expectedDegrees: [null, '5', '1', '3', 'b7', null],
-    },
-  ],
-
-  m7b5: [
-    {
-      id: 'm7b5-drop3-a',
-      system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
-      anchorString: 0,
-      frets: [0, null, 0, 0, -1, null],
-      expectedDegrees: ['1', null, 'b7', 'b3', 'b5', null],
-    },
-    {
-      id: 'm7b5-drop2-a',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
-      anchorString: 1,
-      frets: [null, 0, 1, 0, 1, null],
-      expectedDegrees: [null, '1', 'b5', 'b7', 'b3', null],
-    },
-    {
-      id: 'm7b5-drop3-b',
-      system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 2',
-      anchorString: 1,
-      frets: [null, 0, null, 0, 1, -1],
-      expectedDegrees: [null, '1', null, 'b7', 'b3', 'b5'],
-    },
-    {
-      id: 'm7b5-4th-a',
-      system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
-      anchorString: 2,
-      frets: [null, null, 0, 1, 1, 1],
-      expectedDegrees: [null, null, '1', 'b5', 'b7', 'b3'],
-    },
-  ],
-
-  dim7: [
-    {
-      id: 'dim7-drop3-a',
-      system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
-      anchorString: 0,
-      frets: [0, null, -1, 0, -1, null],
-      expectedDegrees: ['1', null, 'bb7', 'b3', 'b5', null],
-    },
-    {
-      id: 'dim7-drop2-a',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
-      anchorString: 1,
-      frets: [null, 0, 1, -1, 1, null],
-      expectedDegrees: [null, '1', 'b5', 'bb7', 'b3', null],
-    },
-    {
-      id: 'dim7-4th-a',
-      system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
-      anchorString: 2,
-      frets: [null, null, 0, 1, 0, 1],
-      expectedDegrees: [null, null, '1', 'b5', 'bb7', 'b3'],
-    },
-  ],
-
+  // === TRÍADAS Y SUSPENSIONES ===
   maj: [
     {
-      id: 'maj-a',
+      id: 'maj-6th',
       system: 'Posición abierta',
-      roleLabel: 'Posición 1',
+      roleLabel: 'Raíz en 6ª cuerda',
       anchorString: 0,
-      frets: [0, 2, 2, 1, null, null],
-      expectedDegrees: ['1', '5', '1', '3', null, null],
+      frets: [0, 2, 2, 1, 0, 0],
+      expectedDegrees: ['1', '5', '1', '3', '5', '1'],
     },
     {
-      id: 'maj-b',
+      id: 'maj-5th',
       system: 'Posición abierta',
-      roleLabel: 'Posición 2',
+      roleLabel: 'Raíz en 5ª cuerda',
       anchorString: 1,
-      frets: [null, 0, 2, 2, 2, null],
-      expectedDegrees: [null, '1', '5', '1', '3', null],
+      frets: [null, 0, 2, 2, 2, 0],
+      expectedDegrees: [null, '1', '5', '1', '3', '5'],
     },
     {
-      id: 'maj-4th-a',
+      id: 'maj-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: 'Raíz en 4ª cuerda',
       anchorString: 2,
       frets: [null, null, 0, 2, 3, 2],
       expectedDegrees: [null, null, '1', '5', '1', '3'],
@@ -298,144 +130,287 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   min: [
     {
-      id: 'min-a',
+      id: 'min-6th',
       system: 'Posición abierta',
-      roleLabel: 'Posición 1',
+      roleLabel: 'Raíz en 6ª cuerda',
       anchorString: 0,
-      frets: [0, 2, 2, 0, null, null],
-      expectedDegrees: ['1', '5', '1', 'b3', null, null],
+      frets: [0, 2, 2, 0, 0, 0],
+      expectedDegrees: ['1', '5', '1', 'b3', '5', '1'],
     },
     {
-      id: 'min-b',
+      id: 'min-5th',
       system: 'Posición abierta',
-      roleLabel: 'Posición 2',
+      roleLabel: 'Raíz en 5ª cuerda',
       anchorString: 1,
-      frets: [null, 0, 2, 2, 1, null],
-      expectedDegrees: [null, '1', '5', '1', 'b3', null],
+      frets: [null, 0, 2, 2, 1, 0],
+      expectedDegrees: [null, '1', '5', '1', 'b3', '5'],
     },
     {
-      id: 'min-4th-a',
+      id: 'min-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: 'Raíz en 4ª cuerda',
       anchorString: 2,
       frets: [null, null, 0, 2, 3, 1],
       expectedDegrees: [null, null, '1', '5', '1', 'b3'],
     },
   ],
 
-  sus2: [
-    {
-      id: 'sus2-a',
-      system: 'Posición abierta',
-      roleLabel: 'Posición 1',
-      anchorString: 1,
-      frets: [null, 0, 2, 2, 0, null],
-      expectedDegrees: [null, '1', '5', '1', '2', null],
-    },
-    {
-      id: 'sus2-4th-a',
-      system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
-      anchorString: 2,
-      frets: [null, null, 0, 2, 3, 0],
-      expectedDegrees: [null, null, '1', '5', '1', '2'],
-    },
-    {
-      id: 'sus2-b',
-      system: 'Posición abierta',
-      roleLabel: 'Posición 2',
-      anchorString: 0,
-      frets: [0, 2, 4, null, null, null],
-      expectedDegrees: ['1', '5', '2', null, null, null],
-    },
-  ],
-
-  sus4: [
-    {
-      id: 'sus4-a',
-      system: 'Posición abierta',
-      roleLabel: 'Posición 1',
-      anchorString: 0,
-      frets: [0, 2, 2, 2, null, null],
-      expectedDegrees: ['1', '5', '1', '4', null, null],
-    },
-    {
-      id: 'sus4-b',
-      system: 'Posición abierta',
-      roleLabel: 'Posición 2',
-      anchorString: 1,
-      frets: [null, 0, 2, 2, 3, null],
-      expectedDegrees: [null, '1', '5', '1', '4', null],
-    },
-    {
-      id: 'sus4-4th-a',
-      system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
-      anchorString: 2,
-      frets: [null, null, 0, 2, 3, 3],
-      expectedDegrees: [null, null, '1', '5', '1', '4'],
-    },
-  ],
-
   dim: [
     {
-      id: 'dim-a',
+      id: 'dim-5th',
       system: 'Posición abierta',
-      roleLabel: 'Posición 1',
+      roleLabel: 'Tríada · Raíz en 5ª',
       anchorString: 1,
-      frets: [null, 0, 1, 2, null, null],
-      expectedDegrees: [null, '1', 'b5', '1', null, null],
+      frets: [null, 0, 1, 2, -2, null],
+      expectedDegrees: [null, '1', 'b5', '1', 'b3', null],
     },
     {
-      id: 'dim-4th-a',
+      id: 'dim-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: 'Tríada · Raíz en 4ª',
       anchorString: 2,
-      frets: [null, null, 0, 1, 3, null],
-      expectedDegrees: [null, null, '1', 'b5', '1', null],
+      frets: [null, null, 0, 1, -1, 1],
+      expectedDegrees: [null, null, '1', 'b5', '1', 'b3'],
+    },
+    {
+      id: 'dim-6th',
+      system: 'Posición abierta',
+      roleLabel: 'Tríada · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, 1, 2, -1, null, null],
+      expectedDegrees: ['1', 'b5', '1', 'b3', null, null],
     },
   ],
 
   aug: [
     {
-      id: 'aug-a',
+      id: 'aug-5th',
       system: 'Posición abierta',
-      roleLabel: 'Posición 1',
+      roleLabel: 'Raíz en 5ª cuerda',
       anchorString: 1,
       frets: [null, 0, 3, 2, 2, null],
       expectedDegrees: [null, '1', '#5', '1', '3', null],
     },
     {
-      id: 'aug-4th-a',
+      id: 'aug-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: 'Raíz en 4ª cuerda',
       anchorString: 2,
       frets: [null, null, 0, 3, 3, 2],
       expectedDegrees: [null, null, '1', '#5', '1', '3'],
     },
   ],
 
+  sus2: [
+    {
+      id: 'sus2-5th',
+      system: 'Posición abierta',
+      roleLabel: 'Raíz en 5ª cuerda',
+      anchorString: 1,
+      frets: [null, 0, 2, 2, 0, 0],
+      expectedDegrees: [null, '1', '5', '1', '2', '5'],
+    },
+    {
+      id: 'sus2-4th',
+      system: '4ª cuerda',
+      roleLabel: 'Raíz en 4ª cuerda',
+      anchorString: 2,
+      frets: [null, null, 0, 2, 3, 0],
+      expectedDegrees: [null, null, '1', '5', '1', '2'],
+    },
+  ],
+
+  sus4: [
+    {
+      id: 'sus4-6th',
+      system: 'Posición abierta',
+      roleLabel: 'Raíz en 6ª cuerda',
+      anchorString: 0,
+      frets: [0, 2, 2, 2, 0, 0],
+      expectedDegrees: ['1', '5', '1', '4', '5', '1'],
+    },
+    {
+      id: 'sus4-5th',
+      system: 'Posición abierta',
+      roleLabel: 'Raíz en 5ª cuerda',
+      anchorString: 1,
+      frets: [null, 0, 2, 2, 3, 0],
+      expectedDegrees: [null, '1', '5', '1', '4', '5'],
+    },
+    {
+      id: 'sus4-4th',
+      system: '4ª cuerda',
+      roleLabel: 'Raíz en 4ª cuerda',
+      anchorString: 2,
+      frets: [null, null, 0, 2, 3, 3],
+      expectedDegrees: [null, null, '1', '5', '1', '4'],
+    },
+  ],
+
+  // === CUATRÍADAS DIATÓNICAS (MAYOR, 3 MENORES, MODOS) ===
+  maj7: [
+    {
+      id: 'maj7-drop3-6',
+      system: 'Drop 3',
+      roleLabel: 'Drop 3 · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, null, 1, 1, 0, null],
+      expectedDegrees: ['1', null, '7', '3', '5', null],
+    },
+    {
+      id: 'maj7-drop2-5',
+      system: 'Drop 2',
+      roleLabel: 'Drop 2 · Raíz en 5ª',
+      anchorString: 1,
+      frets: [null, 0, 2, 1, 2, null],
+      expectedDegrees: [null, '1', '5', '7', '3', null],
+    },
+    {
+      id: 'maj7-4th',
+      system: '4ª cuerda',
+      roleLabel: '4ª cuerda · Fundamental',
+      anchorString: 2,
+      frets: [null, null, 0, 2, 2, 2],
+      expectedDegrees: [null, null, '1', '5', '7', '3'],
+    },
+  ],
+
+  min7: [
+    {
+      id: 'min7-drop3-6',
+      system: 'Drop 3',
+      roleLabel: 'Drop 3 · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, null, 0, 0, 0, null],
+      expectedDegrees: ['1', null, 'b7', 'b3', '5', null],
+    },
+    {
+      id: 'min7-drop2-5',
+      system: 'Drop 2',
+      roleLabel: 'Drop 2 · Raíz en 5ª',
+      anchorString: 1,
+      frets: [null, 0, 2, 0, 1, null],
+      expectedDegrees: [null, '1', '5', 'b7', 'b3', null],
+    },
+    {
+      id: 'min7-4th',
+      system: '4ª cuerda',
+      roleLabel: '4ª cuerda · Fundamental',
+      anchorString: 2,
+      frets: [null, null, 0, 2, 1, 1],
+      expectedDegrees: [null, null, '1', '5', 'b7', 'b3'],
+    },
+  ],
+
+  dom7: [
+    {
+      id: 'dom7-drop3-6',
+      system: 'Drop 3',
+      roleLabel: 'Drop 3 · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, null, 0, 1, 0, null],
+      expectedDegrees: ['1', null, 'b7', '3', '5', null],
+    },
+    {
+      id: 'dom7-drop2-5',
+      system: 'Drop 2',
+      roleLabel: 'Drop 2 · Raíz en 5ª',
+      anchorString: 1,
+      frets: [null, 0, 2, 0, 2, null],
+      expectedDegrees: [null, '1', '5', 'b7', '3', null],
+    },
+    {
+      id: 'dom7-4th',
+      system: '4ª cuerda',
+      roleLabel: '4ª cuerda · Fundamental',
+      anchorString: 2,
+      frets: [null, null, 0, 2, 1, 2],
+      expectedDegrees: [null, null, '1', '5', 'b7', '3'],
+    },
+  ],
+
+  m7b5: [
+    {
+      id: 'm7b5-drop3-6',
+      system: 'Drop 3',
+      roleLabel: 'Drop 3 · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, null, 0, 0, -1, null],
+      expectedDegrees: ['1', null, 'b7', 'b3', 'b5', null],
+    },
+    {
+      id: 'm7b5-drop2-5',
+      system: 'Drop 2',
+      roleLabel: 'Drop 2 · Raíz en 5ª',
+      anchorString: 1,
+      frets: [null, 0, 1, 0, 1, null],
+      expectedDegrees: [null, '1', 'b5', 'b7', 'b3', null],
+    },
+    {
+      id: 'm7b5-4th',
+      system: '4ª cuerda',
+      roleLabel: '4ª cuerda · Fundamental',
+      anchorString: 2,
+      frets: [null, null, 0, 1, 1, 1],
+      expectedDegrees: [null, null, '1', 'b5', 'b7', 'b3'],
+    },
+  ],
+
+  dim7: [
+    {
+      id: 'dim7-drop3-6',
+      system: 'Drop 3',
+      roleLabel: 'Drop 3 · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, null, -1, 0, -1, null],
+      expectedDegrees: ['1', null, 'bb7', 'b3', 'b5', null],
+    },
+    {
+      id: 'dim7-drop2-5',
+      system: 'Drop 2',
+      roleLabel: 'Drop 2 · Raíz en 5ª',
+      anchorString: 1,
+      frets: [null, 0, 1, -1, 1, null],
+      expectedDegrees: [null, '1', 'b5', 'bb7', 'b3', null],
+    },
+    {
+      id: 'dim7-4th',
+      system: '4ª cuerda',
+      roleLabel: '4ª cuerda · Fundamental',
+      anchorString: 2,
+      frets: [null, null, 0, 1, 0, 1],
+      expectedDegrees: [null, null, '1', 'b5', 'bb7', 'b3'],
+    },
+  ],
+
+  minMaj7: MIN_MAJ7_VOICINGS,
+  mMaj7: MIN_MAJ7_VOICINGS,
+
+  augMaj7: AUG_MAJ7_VOICINGS,
+  'maj7#5': AUG_MAJ7_VOICINGS,
+
+  // === 6ª Y 6/9 ===
   '6': [
     {
-      id: '6-drop3-a',
+      id: '6-drop3-6',
       system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
+      roleLabel: 'Drop 3 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, -1, 1, 0, null],
       expectedDegrees: ['1', null, '6', '3', '5', null],
     },
     {
-      id: '6-drop2-a',
+      id: '6-drop2-5',
       system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
+      roleLabel: 'Drop 2 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, 2, -1, 2, null],
       expectedDegrees: [null, '1', '5', '6', '3', null],
     },
     {
-      id: '6-4th-a',
+      id: '6-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: '4ª cuerda · Fundamental',
       anchorString: 2,
       frets: [null, null, 0, 2, 0, 2],
       expectedDegrees: [null, null, '1', '5', '6', '3'],
@@ -444,25 +419,25 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   m6: [
     {
-      id: 'm6-drop3-a',
+      id: 'm6-drop3-6',
       system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
+      roleLabel: 'Drop 3 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, -1, 0, 0, null],
       expectedDegrees: ['1', null, '6', 'b3', '5', null],
     },
     {
-      id: 'm6-drop2-a',
+      id: 'm6-drop2-5',
       system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
+      roleLabel: 'Drop 2 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, 2, -1, 1, null],
       expectedDegrees: [null, '1', '5', '6', 'b3', null],
     },
     {
-      id: 'm6-4th-a',
+      id: 'm6-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: '4ª cuerda · Fundamental',
       anchorString: 2,
       frets: [null, null, 0, 2, 0, 1],
       expectedDegrees: [null, null, '1', '5', '6', 'b3'],
@@ -471,98 +446,75 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   '6_9': [
     {
-      id: '6-9-a',
+      id: '6-9-5th',
       system: 'Extensión',
-      roleLabel: '6/9 · Posición 1',
+      roleLabel: '6/9 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, -1, -1, 0, null],
       expectedDegrees: [null, '1', '3', '6', '9', null],
     },
     {
-      id: '6-9-b',
-      system: 'Extensión',
-      roleLabel: '6/9 · Posición 2',
-      anchorString: 0,
-      frets: [0, -1, -1, 1, null, null],
-      expectedDegrees: ['1', '3', '6', '9', null, null],
-    },
-    {
       id: '6-9-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: '6/9 · Raíz en 4ª',
       anchorString: 2,
       frets: [null, null, 0, -1, 0, 0],
       expectedDegrees: [null, null, '1', '3', '6', '9'],
     },
   ],
 
+  // === ADD9, 9ª, 11ª, 13ª ===
   add9: [
     {
-      id: 'add9-a',
+      id: 'add9-5th',
       system: 'Extensión',
-      roleLabel: 'add9 · Posición 1',
+      roleLabel: 'add9 · Raíz en 5ª',
       anchorString: 1,
-      frets: [null, 0, 2, 4, 2, null],
-      expectedDegrees: [null, '1', '5', '9', '3', null],
+      frets: [null, 0, -1, 1, 0, null],
+      expectedDegrees: [null, '1', '3', '5', '9', null],
     },
     {
       id: 'add9-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: 'add9 · Raíz en 4ª',
       anchorString: 2,
       frets: [null, null, 0, 2, 3, 0],
       expectedDegrees: [null, null, '1', '5', '1', '9'],
-    },
-    {
-      id: 'add9-b',
-      system: 'Extensión',
-      roleLabel: 'add9 · Posición 2',
-      anchorString: 0,
-      frets: [0, 2, 4, 1, null, null],
-      expectedDegrees: ['1', '5', '9', '3', null, null],
     },
   ],
 
   madd9: [
     {
-      id: 'madd9-a',
+      id: 'madd9-5th',
       system: 'Extensión',
-      roleLabel: 'm(add9) · Posición 1',
+      roleLabel: 'm(add9) · Raíz en 5ª',
       anchorString: 1,
-      frets: [null, 0, 2, 4, 1, null],
-      expectedDegrees: [null, '1', '5', '9', 'b3', null],
+      frets: [null, 0, -2, 0, 0, null],
+      expectedDegrees: [null, '1', 'b3', '5', '9', null],
     },
     {
-      id: 'madd9-b',
-      system: 'Extensión',
-      roleLabel: 'm(add9) · Posición 2',
-      anchorString: 0,
-      frets: [0, 2, 4, 0, null, null],
-      expectedDegrees: ['1', '5', '9', 'b3', null, null],
+      id: 'madd9-4th',
+      system: '4ª cuerda',
+      roleLabel: 'm(add9) · Raíz en 4ª',
+      anchorString: 2,
+      frets: [null, null, 0, 2, 1, 0],
+      expectedDegrees: [null, null, '1', '5', 'b3', '9'],
     },
   ],
 
   maj9: [
     {
-      id: 'maj9-a',
+      id: 'maj9-5th',
       system: 'Extensión',
-      roleLabel: 'maj9 · Posición 1',
+      roleLabel: 'maj9 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, -1, 1, 0, null],
       expectedDegrees: [null, '1', '3', '7', '9', null],
     },
     {
-      id: 'maj9-drop2',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
-      anchorString: 1,
-      frets: [null, 2, 2, 1, 2, null],
-      expectedDegrees: [null, '9', '5', '7', '3', null],
-    },
-    {
       id: 'maj9-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: 'maj9 · Raíz en 4ª',
       anchorString: 2,
       frets: [null, null, 0, -1, 0, 0],
       expectedDegrees: [null, null, '1', '3', '7', '9'],
@@ -571,25 +523,17 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   min9: [
     {
-      id: 'min9-a',
+      id: 'min9-5th',
       system: 'Extensión',
-      roleLabel: 'm9 · Posición 1',
+      roleLabel: 'm9 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, -2, 0, 0, null],
       expectedDegrees: [null, '1', 'b3', 'b7', '9', null],
     },
     {
-      id: 'min9-drop2',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
-      anchorString: 1,
-      frets: [null, 2, 2, 0, 1, null],
-      expectedDegrees: [null, '9', '5', 'b7', 'b3', null],
-    },
-    {
-      id: 'min9-b',
+      id: 'min9-6th',
       system: 'Extensión',
-      roleLabel: 'm9 · Posición 2',
+      roleLabel: 'm9 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, 0, 0, 0, 2],
       expectedDegrees: ['1', null, 'b7', 'b3', '5', '9'],
@@ -598,63 +542,113 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   '9': [
     {
-      id: 'dom9-a',
+      id: 'dom9-5th',
       system: 'Extensión',
-      roleLabel: '9 · Posición 1',
+      roleLabel: '9 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, -1, 0, 0, null],
       expectedDegrees: [null, '1', '3', 'b7', '9', null],
     },
     {
-      id: 'dom9-drop2',
-      system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
-      anchorString: 1,
-      frets: [null, 2, 2, 0, 2, null],
-      expectedDegrees: [null, '9', '5', 'b7', '3', null],
-    },
-    {
-      id: 'dom9-b',
+      id: 'dom9-6th',
       system: 'Extensión',
-      roleLabel: '9 · Posición 2',
+      roleLabel: '9 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, 0, 1, 0, 2],
       expectedDegrees: ['1', null, 'b7', '3', '5', '9'],
     },
   ],
 
+  min11: [
+    {
+      id: 'min11-6th',
+      system: 'Extensión',
+      roleLabel: 'm11 · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, null, 0, 0, -2, null],
+      expectedDegrees: ['1', null, 'b7', 'b3', '11', null],
+    },
+    {
+      id: 'min11-5th',
+      system: 'Extensión',
+      roleLabel: 'm11 · Raíz en 5ª',
+      anchorString: 1,
+      frets: [null, 0, 0, 0, 1, null],
+      expectedDegrees: [null, '1', '11', 'b7', 'b3', null],
+    },
+  ],
+
+  'maj7#11': [
+    {
+      id: 'maj7sharp11-6th',
+      system: 'Extensión',
+      roleLabel: 'maj7#11 · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, null, 1, 1, -1, null],
+      expectedDegrees: ['1', null, '7', '3', '#11', null],
+    },
+    {
+      id: 'maj7sharp11-5th',
+      system: 'Extensión',
+      roleLabel: 'maj7#11 · Raíz en 5ª',
+      anchorString: 1,
+      frets: [null, 0, 1, 1, 2, null],
+      expectedDegrees: [null, '1', '#11', '7', '3', null],
+    },
+  ],
+
   '13': [
     {
-      id: 'dom13-drop3',
+      id: 'dom13-6th',
       system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
+      roleLabel: '13 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, 0, 1, 2, null],
       expectedDegrees: ['1', null, 'b7', '3', '13', null],
     },
     {
-      id: 'dom13-a',
+      id: 'dom13-5th',
       system: 'Extensión',
-      roleLabel: '13 · Posición 1',
+      roleLabel: '13 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, -1, 0, 0, 2],
       expectedDegrees: [null, '1', '3', 'b7', '9', '13'],
     },
   ],
 
+  maj13: [
+    {
+      id: 'maj13-6th',
+      system: 'Drop 3',
+      roleLabel: 'maj13 · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, null, 1, 1, 2, null],
+      expectedDegrees: ['1', null, '7', '3', '13', null],
+    },
+    {
+      id: 'maj13-5th',
+      system: 'Extensión',
+      roleLabel: 'maj13 · Raíz en 5ª',
+      anchorString: 1,
+      frets: [null, 0, -1, 1, 0, 2],
+      expectedDegrees: [null, '1', '3', '7', '9', '13'],
+    },
+  ],
+
+  // === DOMINANTES SUSPENDIDOS Y ALTERADOS ===
   '7sus4': [
     {
-      id: '7sus4-drop3',
+      id: '7sus4-6th',
       system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
+      roleLabel: '7sus4 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, 0, 2, 0, null],
       expectedDegrees: ['1', null, 'b7', '4', '5', null],
     },
     {
-      id: '7sus4-drop2',
+      id: '7sus4-5th',
       system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
+      roleLabel: '7sus4 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, 2, 0, 3, null],
       expectedDegrees: [null, '1', '5', 'b7', '4', null],
@@ -662,7 +656,7 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
     {
       id: '7sus4-4th',
       system: '4ª cuerda',
-      roleLabel: '4ª cuerda · Posición 1',
+      roleLabel: '7sus4 · Raíz en 4ª',
       anchorString: 2,
       frets: [null, null, 0, 2, 1, 3],
       expectedDegrees: [null, null, '1', '5', 'b7', '4'],
@@ -671,17 +665,17 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   '7b9': [
     {
-      id: '7b9-a',
+      id: '7b9-5th',
       system: 'Extensión',
-      roleLabel: '7b9 · Posición 1',
+      roleLabel: '7b9 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, -1, 0, -1, null],
       expectedDegrees: [null, '1', '3', 'b7', 'b9', null],
     },
     {
-      id: '7b9-drop3',
+      id: '7b9-6th',
       system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
+      roleLabel: '7b9 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, 0, 1, -1, null],
       expectedDegrees: ['1', null, 'b7', '3', 'b9', null],
@@ -690,9 +684,9 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   '7#9': [
     {
-      id: '7sharp9-a',
+      id: '7sharp9-5th',
       system: 'Extensión',
-      roleLabel: '7#9 · Posición 1',
+      roleLabel: '7#9 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, -1, 0, 1, null],
       expectedDegrees: [null, '1', '3', 'b7', '#9', null],
@@ -701,17 +695,17 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   '7#5': [
     {
-      id: '7sharp5-drop3',
+      id: '7sharp5-6th',
       system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
+      roleLabel: '7#5 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, 0, 1, 1, null],
       expectedDegrees: ['1', null, 'b7', '3', '#5', null],
     },
     {
-      id: '7sharp5-drop2',
+      id: '7sharp5-5th',
       system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
+      roleLabel: '7#5 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, 3, 0, 2, null],
       expectedDegrees: [null, '1', '#5', 'b7', '3', null],
@@ -720,17 +714,17 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   '7b5': [
     {
-      id: '7flat5-drop3',
+      id: '7flat5-6th',
       system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
+      roleLabel: '7b5 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, 0, 1, -1, null],
       expectedDegrees: ['1', null, 'b7', '3', 'b5', null],
     },
     {
-      id: '7flat5-drop2',
+      id: '7flat5-5th',
       system: 'Drop 2',
-      roleLabel: 'Drop 2 · Posición 1',
+      roleLabel: '7b5 · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, 1, 0, 2, null],
       expectedDegrees: [null, '1', 'b5', 'b7', '3', null],
@@ -739,17 +733,17 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   '7alt': [
     {
-      id: '7alt-drop3',
+      id: '7alt-6th',
       system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
+      roleLabel: '7alt · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, 0, 1, 1, null],
       expectedDegrees: ['1', null, 'b7', '3', 'b13', null],
     },
     {
-      id: '7alt-a',
+      id: '7alt-5th',
       system: 'Extensión',
-      roleLabel: '7alt · Posición 2',
+      roleLabel: '7alt · Raíz en 5ª',
       anchorString: 1,
       frets: [null, 0, -1, 0, 1, null],
       expectedDegrees: [null, '1', '3', 'b7', '#9', null],
@@ -758,9 +752,9 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   '7b13': [
     {
-      id: '7b13-drop3',
+      id: '7b13-6th',
       system: 'Drop 3',
-      roleLabel: 'Drop 3 · Posición 1',
+      roleLabel: '7b13 · Raíz en 6ª',
       anchorString: 0,
       frets: [0, null, 0, 1, 1, null],
       expectedDegrees: ['1', null, 'b7', '3', 'b13', null],
@@ -799,9 +793,9 @@ export function resolveVerifiedChordDegree(
       return '3';
     case 5:
       if (chord.quality.includes('sus4')) return '4';
-      return hasCompound(16) ? '11' : '4';
+      return hasCompound(16) || preferredDegree === '11' ? '11' : '4';
     case 6:
-      return hasCompound(17) ? '#11' : 'b5';
+      return hasCompound(17) || preferredDegree === '#11' ? '#11' : 'b5';
     case 7:
       return '5';
     case 8:
@@ -810,7 +804,7 @@ export function resolveVerifiedChordDegree(
         : '#5';
     case 9:
       if (chord.quality === 'dim7') return 'bb7';
-      return hasCompound(20) ? '13' : '6';
+      return hasCompound(20) || preferredDegree === '13' ? '13' : '6';
     case 10:
       return 'b7';
     case 11:
@@ -873,7 +867,20 @@ export function getVerifiedChordDiagrams(chord: Chord): RenderedChordDiagram[] {
         expectedDegree,
       );
 
-      if (!resolvedDegree || (expectedDegree && resolvedDegree !== expectedDegree)) {
+      if (!resolvedDegree) {
+        voicingValid = false;
+        break;
+      }
+
+      const degreesMatch =
+        !expectedDegree ||
+        resolvedDegree === expectedDegree ||
+        (expectedDegree === '9' && resolvedDegree === '2') ||
+        (expectedDegree === '13' && resolvedDegree === '6') ||
+        (expectedDegree === '11' && resolvedDegree === '4') ||
+        (expectedDegree === '#11' && resolvedDegree === 'b5');
+
+      if (!degreesMatch) {
         voicingValid = false;
         break;
       }
