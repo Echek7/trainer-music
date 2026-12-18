@@ -13,6 +13,10 @@ import type {
   NoteName,
 } from '../types/music';
 import type { TimeSignature } from '../types/rhythm';
+import {
+  getMeasureCapacityBeats,
+  validateMeasureMetric,
+} from '../utils/measureValidation';
 
 interface ChordChartEditorProps {
   chart: Chart;
@@ -25,15 +29,23 @@ interface ChordChartEditorProps {
   onPreviewChord: (slot: ChartChordSlot) => void;
 }
 
+function isRestSlot(slot: ChartChordSlot): boolean {
+  return Boolean(slot.isRest || slot.kind === 'rest');
+}
+
 function buildSlot(
   root: NoteName,
   quality: string,
   durationBeats: number,
+  options?: { isRest?: boolean },
 ): ChartChordSlot {
   const chord = createChord(root, quality);
+  const isRest = Boolean(options?.isRest);
   return {
     chord,
     durationBeats: Math.max(0.5, durationBeats),
+    kind: isRest ? 'rest' : 'chord',
+    isRest,
     harmonicOptions: buildHarmonicOptionsForChord(chord),
   };
 }
@@ -56,6 +68,7 @@ export function ChordChartEditor({
   onPreviewChord,
 }: ChordChartEditorProps) {
   const { quartersPerBar } = TIME_SIGNATURE_SPECS[timeSignature];
+  const measureCapacity = getMeasureCapacityBeats(timeSignature);
 
   const safeMeasureIdx = Math.max(
     0,
@@ -86,16 +99,23 @@ export function ChordChartEditor({
   const handleUpdateSlot = (
     measureIdx: number,
     slotIdx: number,
-    patch: Partial<{ root: NoteName; quality: string; durationBeats: number }>,
+    patch: Partial<{
+      root: NoteName;
+      quality: string;
+      durationBeats: number;
+      isRest: boolean;
+    }>,
   ) => {
     const measure = chart.measures[measureIdx];
     const slot = measure?.slots[slotIdx];
     if (!measure || !slot) return;
 
+    const nextIsRest = patch.isRest ?? isRestSlot(slot);
     const updated = buildSlot(
       patch.root ?? slot.chord.root,
       patch.quality ?? slot.chord.quality,
       patch.durationBeats ?? slot.durationBeats,
+      { isRest: nextIsRest },
     );
 
     const nextMeasures = chart.measures.map((m, mIdx) => {
@@ -107,7 +127,9 @@ export function ChordChartEditor({
     });
 
     updateMeasures(nextMeasures);
-    onPreviewChord(updated);
+    if (!nextIsRest) {
+      onPreviewChord(updated);
+    }
   };
 
   const handleSplitHalf = (measureIdx: number, slotIdx: number) => {
@@ -116,7 +138,9 @@ export function ChordChartEditor({
     if (!measure || !slot || slot.durationBeats < 1) return;
 
     const half = slot.durationBeats / 2;
-    const first = buildSlot(slot.chord.root, slot.chord.quality, half);
+    const first = buildSlot(slot.chord.root, slot.chord.quality, half, {
+      isRest: isRestSlot(slot),
+    });
     const second = buildSlot(chart.key || 'C', 'dom7', half);
 
     const nextSlots = [
@@ -139,9 +163,9 @@ export function ChordChartEditor({
     const measure = chart.measures[measureIdx];
     if (!measure) return;
 
-    const used = measure.slots.reduce((sum, s) => sum + s.durationBeats, 0);
-    const free = quartersPerBar - used;
-    const newDur = free >= 1 ? 1 : free >= 0.5 ? 0.5 : 0.5;
+    const validation = validateMeasureMetric(measure, timeSignature);
+    const free = validation.expectedBeats - validation.actualBeats;
+    const newDur = free >= 1 ? 1 : 0.5;
     const inserted = buildSlot(chart.key || 'C', 'maj7', newDur);
 
     const nextSlots = [
@@ -175,7 +199,7 @@ export function ChordChartEditor({
   const handleAddMeasure = () => {
     const created: ChartMeasure = {
       measureNumber: chart.measures.length + 1,
-      slots: [buildSlot(chart.key || 'C', 'maj7', quartersPerBar)],
+      slots: [buildSlot(chart.key || 'C', 'maj7', measureCapacity)],
     };
     const nextIdx = chart.measures.length;
     updateMeasures([...chart.measures, created]);
@@ -227,11 +251,7 @@ export function ChordChartEditor({
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         {chart.measures.map((measure, mIdx) => {
           const isMeasureSelected = mIdx === safeMeasureIdx;
-          const usedBeats = measure.slots.reduce(
-            (sum, s) => sum + s.durationBeats,
-            0,
-          );
-          const beatsComplete = Math.abs(usedBeats - quartersPerBar) < 0.01;
+          const metric = validateMeasureMetric(measure, timeSignature);
 
           return (
             <div
@@ -244,16 +264,34 @@ export function ChordChartEditor({
             >
               {/* Título del compás */}
               <div className="mb-1.5 flex items-center justify-between text-[11px]">
-                <span className="font-bold uppercase tracking-wider text-slate-400">
-                  Compás {mIdx + 1}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold uppercase tracking-wider text-slate-400">
+                    Compás {mIdx + 1}
+                  </span>
+                  {measure.sectionLabel && (
+                    <span className="rounded bg-emerald-500/15 px-1 font-mono text-emerald-300">
+                      {measure.sectionLabel}
+                    </span>
+                  )}
+                  {measure.volta && (
+                    <span className="rounded bg-sky-500/15 px-1 font-mono text-sky-300">
+                      {measure.volta}.
+                    </span>
+                  )}
+                </div>
+
                 <div className="flex items-center gap-1.5">
                   <span
                     className={`font-mono ${
-                      beatsComplete ? 'text-emerald-400' : 'text-amber-300'
+                      metric.status === 'ok'
+                        ? 'text-emerald-400'
+                        : metric.status === 'underflow'
+                          ? 'text-amber-300'
+                          : 'text-rose-300'
                     }`}
+                    title={`Estado métrico: ${metric.status}`}
                   >
-                    {usedBeats}/{quartersPerBar}
+                    {metric.actualBeats}/{metric.expectedBeats}
                   </span>
                   {chart.measures.length > 1 && (
                     <button
@@ -285,55 +323,67 @@ export function ChordChartEditor({
                 ))}
               </div>
 
-              {/* Celdas proporcionales de acordes + botón + entre celdas */}
-              <div className="flex items-stretch gap-1 min-h-[64px]">
-                {measure.slots.map((slot, sIdx) => {
-                  const isSlotSelected =
-                    isMeasureSelected && sIdx === safeSlotIdx;
-                  const flexWeight = Math.max(0.5, slot.durationBeats);
+              {/* Celdas proporcionales de acordes / N.C. / % + botón + */}
+              {measure.isRepeatMeasure ? (
+                <div className="flex min-h-[64px] items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-900/60 text-lg font-mono text-amber-300">
+                  %
+                </div>
+              ) : (
+                <div className="flex items-stretch gap-1 min-h-[64px]">
+                  {measure.slots.map((slot, sIdx) => {
+                    const isSlotSelected =
+                      isMeasureSelected && sIdx === safeSlotIdx;
+                    const flexWeight = Math.max(0.5, slot.durationBeats);
+                    const rest = isRestSlot(slot);
+                    const label = rest ? 'N.C.' : slot.chord.symbol;
 
-                  return (
-                    <div
-                      key={`${mIdx}-${sIdx}-${slot.chord.id}`}
-                      style={{ flexGrow: flexWeight, flexBasis: 0 }}
-                      className="flex items-stretch gap-1 min-w-0"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectPosition(mIdx, sIdx);
-                          onPreviewChord(slot);
-                        }}
-                        className={`flex w-full min-w-0 flex-col items-center justify-center rounded-xl border px-1.5 py-2 text-center transition ${
-                          isSlotSelected
-                            ? 'border-emerald-400 bg-emerald-500/15 text-white shadow-[0_0_0_1px_rgba(52,211,153,0.35)]'
-                            : 'border-slate-700/90 bg-slate-900/90 text-slate-100 hover:border-slate-500'
-                        }`}
+                    return (
+                      <div
+                        key={`${mIdx}-${sIdx}-${slot.chord.id}`}
+                        style={{ flexGrow: flexWeight, flexBasis: 0 }}
+                        className="flex items-stretch gap-1 min-w-0"
                       >
-                        <span className="truncate text-sm sm:text-base font-bold tracking-tight">
-                          {slot.chord.symbol}
-                        </span>
-                        <span className="mt-0.5 text-[10px] font-mono text-slate-400">
-                          {slot.durationBeats === 0.5
-                            ? '½'
-                            : `${slot.durationBeats}t`}
-                        </span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectPosition(mIdx, sIdx);
+                            if (!rest) {
+                              onPreviewChord(slot);
+                            }
+                          }}
+                          className={`flex w-full min-w-0 flex-col items-center justify-center rounded-xl border px-1.5 py-2 text-center transition ${
+                            isSlotSelected
+                              ? 'border-emerald-400 bg-emerald-500/15 text-white shadow-[0_0_0_1px_rgba(52,211,153,0.35)]'
+                              : rest
+                                ? 'border-amber-500/40 bg-amber-500/10 text-amber-200 hover:border-amber-400/60'
+                                : 'border-slate-700/90 bg-slate-900/90 text-slate-100 hover:border-slate-500'
+                          }`}
+                        >
+                          <span className="truncate text-sm sm:text-base font-bold tracking-tight">
+                            {label}
+                          </span>
+                          <span className="mt-0.5 text-[10px] font-mono text-slate-400">
+                            {slot.durationBeats === 0.5
+                              ? '½'
+                              : `${slot.durationBeats}t`}
+                          </span>
+                        </button>
 
-                      {/* Botón + entre acordes */}
-                      <button
-                        type="button"
-                        onClick={() => handleInsertAfter(mIdx, sIdx)}
-                        title="Añadir acorde después"
-                        aria-label={`Añadir acorde después de ${slot.chord.symbol}`}
-                        className="flex w-5 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-slate-700/80 text-[10px] text-slate-400 hover:border-sky-400 hover:text-sky-300 transition"
-                      >
-                        +
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
+                        {/* Botón + entre acordes */}
+                        <button
+                          type="button"
+                          onClick={() => handleInsertAfter(mIdx, sIdx)}
+                          title="Añadir acorde después"
+                          aria-label={`Añadir acorde después de ${label}`}
+                          className="flex w-5 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-slate-700/80 text-[10px] text-slate-400 hover:border-sky-400 hover:text-sky-300 transition"
+                        >
+                          +
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
@@ -346,6 +396,22 @@ export function ChordChartEditor({
             <span className="text-xs font-semibold text-slate-400">
               Celda activa (c.{safeMeasureIdx + 1}):
             </span>
+
+            <button
+              type="button"
+              onClick={() =>
+                handleUpdateSlot(safeMeasureIdx, safeSlotIdx, {
+                  isRest: !isRestSlot(activeSlot),
+                })
+              }
+              className={`min-h-[38px] rounded-xl border px-3 text-xs font-mono font-semibold transition ${
+                isRestSlot(activeSlot)
+                  ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
+              }`}
+            >
+              N.C.
+            </button>
 
             <select
               aria-label="Nota del acorde"
