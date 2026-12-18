@@ -35,12 +35,8 @@ export function GuitarChordDiagramCard({
   diagram: RenderedChordDiagram;
   onPlay: () => void;
 }) {
-  const fretted = diagram.notes.filter((n) => n.fret > 0);
-  const minFret = fretted.length > 0 ? Math.min(...fretted.map((n) => n.fret)) : 1;
-  const maxFret = fretted.length > 0 ? Math.max(...fretted.map((n) => n.fret)) : 4;
-
-  const startFret = Math.max(1, minFret);
-  const fretCount = Math.max(4, maxFret - startFret + 1);
+  const startFret = Math.max(1, diagram.minFret);
+  const fretCount = Math.max(4, diagram.maxFret - startFret + 1);
 
   const width = 200;
   const height = 188;
@@ -142,8 +138,31 @@ export function GuitarChordDiagramCard({
 
         {diagram.notes.map((n) => {
           const x = left + n.stringIndex * colGap;
-          const y =
-            n.fret === 0 ? top - 10 : top + (n.fret - startFret + 0.5) * rowGap;
+          const isOpen = n.fret === 0;
+          const y = isOpen ? top - 10 : top + (n.fret - startFret + 0.5) * rowGap;
+
+          if (isOpen) {
+            return (
+              <g key={`open-${n.stringIndex}`}>
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={7.5}
+                  fill="#020617"
+                  stroke={n.isRoot ? '#ef4444' : '#38bdf8'}
+                  strokeWidth={1.8}
+                />
+                <text
+                  x={x}
+                  y={y + 3}
+                  textAnchor="middle"
+                  className="fill-slate-100 text-[9px] font-bold"
+                >
+                  {n.degreeLabel}
+                </text>
+              </g>
+            );
+          }
 
           return (
             <g key={`n-${n.stringIndex}-${n.fret}`}>
@@ -460,7 +479,6 @@ export function HarmonicTrainerPage() {
 
   return (
     <div className="space-y-5">
-      {/* Barra superior: Progresión, Tono, Compás, Comping y Editor */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
           <label
@@ -562,7 +580,6 @@ export function HarmonicTrainerPage() {
         </div>
       </div>
 
-      {/* Cuadrícula de compases */}
       {activeChart && (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3 sm:p-4 space-y-3">
           <div className="flex items-center justify-between text-xs uppercase tracking-wider text-slate-400">
@@ -583,7 +600,6 @@ export function HarmonicTrainerPage() {
         </div>
       )}
 
-      {/* Transporte */}
       <TransportControls
         isPlaying={isPlaying}
         bpm={bpm}
@@ -600,7 +616,6 @@ export function HarmonicTrainerPage() {
         onToggleLoop={() => setLoopEnabled((prev) => !prev)}
       />
 
-      {/* Editor en grid por tiempos */}
       {editorOpen && activeChart && (
         <ChordChartEditor
           chart={activeChart}
@@ -617,7 +632,6 @@ export function HarmonicTrainerPage() {
         />
       )}
 
-      {/* Acorde seleccionado + Escalas/Modos recomendados + Instrumento */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-4">
           <div>
@@ -666,7 +680,6 @@ export function HarmonicTrainerPage() {
           </div>
         </div>
 
-        {/* Visor de Guitarra / Piano + Selector de Posición / Caja debajo del switch */}
         <div className="lg:col-span-7 space-y-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div
@@ -765,7 +778,6 @@ export function HarmonicTrainerPage() {
         </div>
       </div>
 
-      {/* Diagramas gráficos de posiciones del acorde seleccionado */}
       {selectedSlot && chordDiagrams.length > 0 && (
         <section
           aria-label="Diagramas de posiciones del acorde en guitarra"
