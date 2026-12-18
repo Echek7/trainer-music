@@ -25,7 +25,7 @@ export function ChordGrid({
 }: ChordGridProps) {
   return (
     <div
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      className="grid grid-cols-1 divide-y divide-slate-800/80 border border-slate-800/90 bg-slate-950/50 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4"
       role="grid"
       aria-label="Chord chart measures"
     >
@@ -35,65 +35,58 @@ export function ChordGrid({
         return (
           <div
             key={measure.measureNumber}
-            className={`rounded-xl border p-3 transition-colors ${
-              isCurrentBar
-                ? 'border-amber-400 bg-amber-500/10'
-                : 'border-slate-700 bg-slate-900/70'
+            className={`relative flex min-h-[84px] flex-col justify-between border-b border-r border-slate-800/90 px-3 py-2 transition-colors ${
+              isCurrentBar ? 'bg-amber-500/10' : 'bg-transparent'
             }`}
           >
-            <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
-              <span>Compás {measure.measureNumber}</span>
+            <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+              <span className={isCurrentBar ? 'text-amber-300' : ''}>
+                {measure.measureNumber}
+              </span>
               {onEditMeasure && (
                 <button
                   type="button"
                   onClick={() => onEditMeasure(mIdx)}
-                  className="rounded px-1.5 py-0.5 text-slate-300 hover:bg-slate-800"
+                  className="text-slate-500 hover:text-slate-200"
                 >
                   Editar
                 </button>
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-1 flex flex-nowrap items-baseline gap-2 overflow-x-auto">
               {measure.slots.map((slot, sIdx) => {
                 const slotKey = `${measure.measureNumber}-${sIdx}-${slot.chord.id}`;
                 const isPlayingSlot = isCurrentBar && activeSlotIndex === sIdx;
                 const isSelectedSlot = selectedSlotKey === slotKey;
 
                 return (
-                  <div
+                  <button
                     key={slotKey}
+                    type="button"
                     style={{ flexGrow: Math.max(1, slot.durationBeats) }}
-                    className={`flex min-w-[6.5rem] flex-col justify-between rounded-lg border p-2 transition-colors ${
+                    onClick={() => {
+                      onSelectSlot(mIdx, sIdx, slot);
+                      onPlayChord(slot.chord);
+                    }}
+                    className={`group flex min-w-0 items-baseline justify-between gap-1.5 border-b-2 pb-1 text-left transition-colors ${
                       isPlayingSlot
-                        ? 'border-emerald-400 bg-emerald-500/20'
+                        ? 'border-emerald-400 text-emerald-300'
                         : isSelectedSlot
-                          ? 'border-sky-400 bg-sky-500/15'
-                          : 'border-slate-700/80 bg-slate-800/70'
+                          ? 'border-sky-400 text-white'
+                          : 'border-transparent text-slate-100 hover:border-slate-600'
                     }`}
+                    title={`${slot.chord.symbol} (${slot.durationBeats} tiempos)`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => onSelectSlot(mIdx, sIdx, slot)}
-                      className="text-left"
-                    >
-                      <div className="text-base font-semibold text-white">
-                        {slot.chord.symbol}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {slot.durationBeats}{' '}
-                        {slot.durationBeats === 1 ? 'tiempo' : 'tiempos'}
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onPlayChord(slot.chord)}
-                      className="mt-2 self-end rounded bg-slate-700/80 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-slate-600"
-                    >
-                      Escuchar
-                    </button>
-                  </div>
+                    <span className="truncate text-lg font-semibold tracking-tight">
+                      {slot.chord.symbol}
+                    </span>
+                    {measure.slots.length > 1 && (
+                      <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                        {slot.durationBeats}t
+                      </span>
+                    )}
+                  </button>
                 );
               })}
             </div>
