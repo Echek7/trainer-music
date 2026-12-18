@@ -35,20 +35,31 @@ export function GuitarChordDiagramCard({
   diagram: RenderedChordDiagram;
   onPlay: () => void;
 }) {
-  const startFret = Math.max(1, diagram.minFret);
-  const fretCount = Math.max(4, diagram.maxFret - startFret + 1);
+  const frettedFrets = diagram.notes
+    .map((n) => n.fret)
+    .filter((f) => f > 0);
+  const minNoteFret = frettedFrets.length > 0 ? Math.min(...frettedFrets) : 1;
+  const maxNoteFret = frettedFrets.length > 0 ? Math.max(...frettedFrets) : 4;
+
+  const startFret = Math.max(
+    1,
+    Math.min(diagram.minFret || minNoteFret, minNoteFret),
+  );
+  const effectiveMaxFret = Math.max(diagram.maxFret || maxNoteFret, maxNoteFret);
+  const fretCount = Math.max(4, effectiveMaxFret - startFret + 1);
 
   const width = 200;
-  const height = 188;
+  const top = 30;
+  const bottom = 20;
+  const rowHeight = 32;
+  const height = top + fretCount * rowHeight + bottom;
   const left = 38;
   const right = 16;
-  const top = 30;
-  const bottom = 16;
 
   const boardW = width - left - right;
-  const boardH = height - top - bottom;
+  const boardH = fretCount * rowHeight;
   const colGap = boardW / 5;
-  const rowGap = boardH / fretCount;
+  const rowGap = rowHeight;
 
   return (
     <button
@@ -73,7 +84,7 @@ export function GuitarChordDiagramCard({
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className="overflow-visible select-none"
+        className="select-none"
         role="img"
         aria-label={`Diagrama de guitarra para ${diagram.symbol} (${diagram.name})`}
       >
@@ -139,7 +150,13 @@ export function GuitarChordDiagramCard({
         {diagram.notes.map((n) => {
           const x = left + n.stringIndex * colGap;
           const isOpen = n.fret === 0;
-          const y = isOpen ? top - 10 : top + (n.fret - startFret + 0.5) * rowGap;
+          const clampedFret = Math.min(
+            startFret + fretCount - 1,
+            Math.max(startFret, n.fret),
+          );
+          const y = isOpen
+            ? top - 10
+            : top + (clampedFret - startFret + 0.5) * rowGap;
 
           if (isOpen) {
             return (

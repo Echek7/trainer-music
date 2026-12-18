@@ -157,11 +157,19 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
 
   dim: [
     {
+      id: 'dim-6th',
+      system: 'Posición abierta',
+      roleLabel: 'Tríada · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, 1, 2, 0, null, null],
+      expectedDegrees: ['1', 'b5', '1', 'b3', null, null],
+    },
+    {
       id: 'dim-5th',
       system: 'Posición abierta',
       roleLabel: 'Tríada · Raíz en 5ª',
       anchorString: 1,
-      frets: [null, 0, 1, 2, -2, null],
+      frets: [null, 0, 1, 2, 1, null],
       expectedDegrees: [null, '1', 'b5', '1', 'b3', null],
     },
     {
@@ -169,16 +177,8 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
       system: '4ª cuerda',
       roleLabel: 'Tríada · Raíz en 4ª',
       anchorString: 2,
-      frets: [null, null, 0, 1, -1, 1],
+      frets: [null, null, 0, 1, 3, 1],
       expectedDegrees: [null, null, '1', 'b5', '1', 'b3'],
-    },
-    {
-      id: 'dim-6th',
-      system: 'Posición abierta',
-      roleLabel: 'Tríada · Raíz en 6ª',
-      anchorString: 0,
-      frets: [0, 1, 2, -1, null, null],
-      expectedDegrees: ['1', 'b5', '1', 'b3', null, null],
     },
   ],
 
@@ -247,7 +247,7 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
     },
   ],
 
-  // === CUATRÍADAS DIATÓNICAS (MAYOR, 3 MENORES, MODOS) ===
+  // === CUATRÍADAS DIATÓNICAS ===
   maj7: [
     {
       id: 'maj7-drop3-6',
@@ -489,16 +489,16 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
       system: 'Extensión',
       roleLabel: 'm(add9) · Raíz en 5ª',
       anchorString: 1,
-      frets: [null, 0, -2, 0, 0, null],
-      expectedDegrees: [null, '1', 'b3', '5', '9', null],
+      frets: [null, 0, 2, 2, 0, 2],
+      expectedDegrees: [null, '1', '5', '1', '9', 'b3'],
     },
     {
-      id: 'madd9-4th',
-      system: '4ª cuerda',
-      roleLabel: 'm(add9) · Raíz en 4ª',
-      anchorString: 2,
-      frets: [null, null, 0, 2, 1, 0],
-      expectedDegrees: [null, null, '1', '5', 'b3', '9'],
+      id: 'madd9-6th',
+      system: 'Extensión',
+      roleLabel: 'm(add9) · Raíz en 6ª',
+      anchorString: 0,
+      frets: [0, 2, 2, 0, 0, 2],
+      expectedDegrees: ['1', '5', '1', 'b3', '5', '9'],
     },
   ],
 
@@ -630,8 +630,8 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
       system: 'Extensión',
       roleLabel: 'maj13 · Raíz en 5ª',
       anchorString: 1,
-      frets: [null, 0, -1, 1, 0, 2],
-      expectedDegrees: [null, '1', '3', '7', '9', '13'],
+      frets: [null, 0, null, 1, 0, 2],
+      expectedDegrees: [null, '1', null, '7', '9', '13'],
     },
   ],
 
@@ -762,13 +762,28 @@ export const VERIFIED_GUITAR_VOICINGS: Record<string, VerifiedVoicing[]> = {
   ],
 };
 
+function degreesAreEquivalent(resolved: string, expected: string): boolean {
+  if (resolved === expected) return true;
+  const pairs: Array<[string, string]> = [
+    ['9', '2'],
+    ['11', '4'],
+    ['13', '6'],
+    ['#11', 'b5'],
+    ['b13', '#5'],
+  ];
+  return pairs.some(
+    ([a, b]) =>
+      (resolved === a && expected === b) || (resolved === b && expected === a),
+  );
+}
+
 export function resolveVerifiedChordDegree(
   chord: Chord,
   semitoneFromRoot: number,
   preferredDegree?: string | null,
 ): string | null {
   const allowedSemitones = new Set(
-    chord.intervals.map((iv) => (((iv % 12) + 12) % 12)),
+    chord.intervals.map((iv) => ((iv % 12) + 12) % 12),
   );
   if (!allowedSemitones.has(semitoneFromRoot)) {
     return null;
@@ -781,7 +796,7 @@ export function resolveVerifiedChordDegree(
     case 0:
       return '1';
     case 1:
-      return hasCompound(13) ? 'b9' : 'b2';
+      return hasCompound(13) || preferredDegree === 'b9' ? 'b9' : 'b2';
     case 2:
       if (chord.quality === 'sus2') return '2';
       return hasCompound(13) || preferredDegree === '9' ? '9' : '2';
@@ -799,7 +814,10 @@ export function resolveVerifiedChordDegree(
     case 7:
       return '5';
     case 8:
-      return hasCompound(19) || chord.quality === '7alt' || chord.quality === '7b13'
+      return hasCompound(19) ||
+        preferredDegree === 'b13' ||
+        chord.quality === '7alt' ||
+        chord.quality === '7b13'
         ? 'b13'
         : '#5';
     case 9:
@@ -872,15 +890,10 @@ export function getVerifiedChordDiagrams(chord: Chord): RenderedChordDiagram[] {
         break;
       }
 
-      const degreesMatch =
-        !expectedDegree ||
-        resolvedDegree === expectedDegree ||
-        (expectedDegree === '9' && resolvedDegree === '2') ||
-        (expectedDegree === '13' && resolvedDegree === '6') ||
-        (expectedDegree === '11' && resolvedDegree === '4') ||
-        (expectedDegree === '#11' && resolvedDegree === 'b5');
-
-      if (!degreesMatch) {
+      if (
+        expectedDegree &&
+        !degreesAreEquivalent(resolvedDegree, expectedDegree)
+      ) {
         voicingValid = false;
         break;
       }
@@ -903,7 +916,7 @@ export function getVerifiedChordDiagrams(chord: Chord): RenderedChordDiagram[] {
       });
     }
 
-    if (!voicingValid || notes.length < 3) {
+    if (!voicingValid || notes.length < 3 || !notes.some((n) => n.isRoot)) {
       continue;
     }
 
