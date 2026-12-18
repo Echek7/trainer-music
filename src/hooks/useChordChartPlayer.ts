@@ -18,12 +18,17 @@ interface ScheduledSlotHit {
   measureIndex: number;
   slotIndex: number;
   slot: ChartChordSlot;
+  isRest: boolean;
   startQuarterInChart: number;
   durationQuarters: number;
 }
 
 function semitoneToHz(midiNote: number): number {
   return 440 * Math.pow(2, (midiNote - 69) / 12);
+}
+
+function isRestSlot(slot: ChartChordSlot): boolean {
+  return Boolean(slot.isRest || slot.kind === 'rest');
 }
 
 /**
@@ -136,26 +141,35 @@ export function useChordChartPlayer({
     }
 
     const hits: ScheduledSlotHit[] = [];
-    let totalQuarters = 0;
+    let lastMeasureSlots: ChartChordSlot[] | null = null;
 
     chart.measures.forEach((measure, mIdx) => {
+      const sourceSlots =
+        measure.isRepeatMeasure && lastMeasureSlots && lastMeasureSlots.length > 0
+          ? lastMeasureSlots
+          : measure.slots;
+
+      if (!measure.isRepeatMeasure && measure.slots.length > 0) {
+        lastMeasureSlots = measure.slots;
+      }
+
       const measureStartQuarter = mIdx * quartersPerMeasure;
       let offsetInMeasure = 0;
 
-      measure.slots.forEach((slot, sIdx) => {
+      sourceSlots.forEach((slot, sIdx) => {
         hits.push({
           measureIndex: mIdx,
           slotIndex: sIdx,
           slot,
+          isRest: isRestSlot(slot),
           startQuarterInChart: measureStartQuarter + offsetInMeasure,
           durationQuarters: slot.durationBeats,
         });
         offsetInMeasure += slot.durationBeats;
       });
-
-      totalQuarters = (mIdx + 1) * quartersPerMeasure;
     });
 
+    const totalQuarters = chart.measures.length * quartersPerMeasure;
     return { scheduledSlots: hits, totalChartQuarters: totalQuarters };
   }, [chart, quartersPerMeasure]);
 
@@ -174,16 +188,20 @@ export function useChordChartPlayer({
   scheduleBeatRef.current = (event, ctx) => {
     if (!chart || totalChartQuarters <= 0) return;
 
-    const quarterStepSeconds = event.beatDurationSeconds / spec.beatUnitInQuarters;
+    const quarterStepSeconds =
+      event.beatDurationSeconds / spec.beatUnitInQuarters;
     const stepInQuarters = spec.beatUnitInQuarters;
-    const currentQuarterInLoop = totalQuartersElapsedRef.current % totalChartQuarters;
+    const currentQuarterInLoop =
+      totalQuartersElapsedRef.current % totalChartQuarters;
 
     if (currentQuarterInLoop === 0) {
       triggeredSlotKeysRef.current.clear();
     }
 
     const stepEndInLoop = currentQuarterInLoop + stepInQuarters;
-    const loopCycle = Math.floor(totalQuartersElapsedRef.current / totalChartQuarters);
+    const loopCycle = Math.floor(
+      totalQuartersElapsedRef.current / totalChartQuarters,
+    );
 
     for (const hit of scheduledSlots) {
       const key = `${loopCycle}-${hit.measureIndex}-${hit.slotIndex}`;
@@ -198,14 +216,14 @@ export function useChordChartPlayer({
           0,
           hit.startQuarterInChart - currentQuarterInLoop,
         );
-        const exactTime = event.time + deltaQuartersIntoStep * quarterStepSeconds;
+        const exactTime =
+          event.time + deltaQuartersIntoStep * quarterStepSeconds;
 
-        if (chordAudioEnabled) {
+        if (chordAudioEnabled && !hit.isRest) {
           const freqs = getChordFrequenciesHz(hit.slot.chord);
           const perNoteGain = Math.min(0.1, 0.32 / Math.max(1, freqs.length));
 
           if (compingEnabled && hit.durationQuarters >= 1.5) {
-            // Charleston / syncopated comping hit on beat 1 and off-beat eighth (1.5 quarters later)
             const firstDur = Math.min(0.45, 1.25 * quarterStepSeconds);
             freqs.forEach((freq, idx) => {
               playSynthTone(ctx, exactTime + idx * 0.025, freq, firstDur, {
@@ -214,7 +232,10 @@ export function useChordChartPlayer({
             });
 
             const secondOffset = 1.5 * quarterStepSeconds;
-            if (secondOffset < hit.durationQuarters * quarterStepSeconds - 0.1) {
+            if (
+              secondOffset <
+              hit.durationQuarters * quarterStepSeconds - 0.1
+            ) {
               const secondDur = Math.max(
                 0.22,
                 (hit.durationQuarters - 1.5) * quarterStepSeconds * 0.85,
