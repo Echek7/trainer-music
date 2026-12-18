@@ -108,19 +108,39 @@ export interface HarmonicOption {
   notes?: string;
 }
 
-/** A chord slot positioned inside a chart measure. */
+/** Whether a chart slot sounds a chord or a rest (`N.C.`). */
+export type ChartSlotKind = 'chord' | 'rest';
+
+/** Metric validation state for a single measure in the builder. */
+export type MeasureMetricStatus = 'ok' | 'underflow' | 'overflow';
+
+/** A chord or rest slot positioned inside a chart measure. */
 export interface ChartChordSlot {
   chord: Chord;
-  /** Duration in beats within the measure. */
+  /** Duration in quarter-note beats within the measure. */
   durationBeats: number;
   /** Optional harmonic options curated for this chord context. */
   harmonicOptions?: HarmonicOption[];
+  /** Explicit slot kind; defaults to `'chord'` when omitted. */
+  kind?: ChartSlotKind;
+  /** Convenience flag for `N.C.` / silent slots. */
+  isRest?: boolean;
 }
 
 /** Single measure in a chord chart. */
 export interface ChartMeasure {
   measureNumber: number;
   slots: ChartChordSlot[];
+  /** Opening repeat barline (`|:`). */
+  repeatStart?: boolean;
+  /** Closing repeat barline (`:|`). */
+  repeatEnd?: boolean;
+  /** First or second ending bracket (`1.` / `2.`). */
+  volta?: 1 | 2;
+  /** Section marker (`A`, `B`, `C`, turnaround, etc.). */
+  sectionLabel?: string;
+  /** Repeat-previous-measure sign (`%`). */
+  isRepeatMeasure?: boolean;
 }
 
 /** Full chord progression chart for Phase 3 harmonic training. */
